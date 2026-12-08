@@ -15,6 +15,8 @@ A rule this app needs but the spec lacks is a spec PR first, unless it is a depa
 
 The rules code is reconbot/blinkengraphs-kit's `BlinkengraphsCore`; a change to it is a kit PR. This repo holds macOS code only: `MacMetrics/` reads kernel counters into the spec's Local Metrics (ADR 0004), `App/` draws the Meters and the Panel. `project.yml` (XcodeGen; `xcodegen generate`) and `MacMetrics/Package.swift` pin the same kit version; `scripts/kit-vectors.sh` runs the kit's tests against `spec/`.
 
+Local checks: `scripts/kit-vectors.sh` and `swift test --package-path MacMetrics` (macOS only: it reads kernel counters); on Linux, `swiftc -frontend -parse App/**/*.swift` catches syntax errors and CI is the first build of the app. Where a Swift toolchain is on `PATH` (`swift --version`), run these before pushing; CI is the second check. On Linux with none, unpack the swift.org release tarball for the distro to `/opt/swift` and add `/opt/swift/usr/bin` to `PATH`.
+
 macOS Local Network Privacy can block Gateway Probes: report them as `denied`, never as loss.
 
 Project memory lives in the repo: decisions `docs/adr/`, research `docs/research/`. Record learnings there.
