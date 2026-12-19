@@ -67,6 +67,8 @@ final class Monitor {
     private let defaults = SpecResources.defaults
     /// A fixture scenario's Measurements and Verdict, shown instead of the engine's (CI screenshots).
     @ObservationIgnored private var fixture: Measurements?
+    @ObservationIgnored private var fixtureShot: Measurements.Snapshot?
+    @ObservationIgnored private var fixtureLink: Link?
     private var shown: [Finding]?
     /// The last route reported, applied again when measuring resumes.
     @ObservationIgnored private var route: PathState?
@@ -139,14 +141,14 @@ final class Monitor {
     var layout: ProbeLayout { ProbeLayout(engine.schedule) }
 
     /// The engine's latest refresh; nil while a fixture is shown, which carries no network Probes.
-    var network: Measurements.Snapshot? { fixture == nil ? engine.snapshot : nil }
+    var network: Measurements.Snapshot? { fixture == nil ? engine.snapshot : fixtureShot }
 
     /// A network Probe's latency on the followed Link over `range`, in ms.
     func latency(_ probe: Probe, range: GraphRange) -> [GraphPoint] {
         _ = tick
-        let key = HistoryKey(link: engine.route.link, probe: probe)
+        let key = HistoryKey(link: fixtureLink ?? engine.route.link, probe: probe)
         return Graph.points(
-            range, now: Int(Date().timeIntervalSince1970), source: engine.history.source(key),
+            range, now: Int(Date().timeIntervalSince1970), source: (fixture?.history ?? engine.history).source(key),
             aggregate: defaults.graphAggregate)
     }
 
@@ -284,10 +286,14 @@ final class Monitor {
 
     /// Shows a spec fixture scenario instead of this Mac (spec fixtures/), for CI screenshots:
     /// each 0–1 series becomes the Meters, History ending now, and a Reading from its last value.
+    /// The `rtt` series drives the Diagnostics' network Probes and a Hop Trace, as Windows' fixtures do.
     func show(_ f: Fixture, processes rows: [ProcessRow], name: String, kind: String, addresses: [String]) {
         var measurements = Measurements(defaults: defaults, settle: 0)
         let end = now
         let n = f.cpu.count
+        let link = Link(interface: name, gateway: "192.168.1.1")
+        measurements.setPath(link: link, up: true, viaVPN: false, at: end - Double(n) * f.intervalS)
+        var random = Seeded()
         let fullNet = 12_500_000.0  // 100 Mbit/s fills the Network Meter.
         for i in 0..<n {
             var r = Reading(memoryUsed: f.memory[i])
@@ -305,15 +311,22 @@ final class Monitor {
             push(.disk, f.disk[i])
             push(.network, Meter.cubeRoot(f.down[i] + f.up[i], max: 1))
             push(.latency, f.rtt[i] ?? Self.lost)
+            fixtureRounds(&measurements, rtt: f.rtt[i].map { $0 * 120 }, at: t, link: link, random: &random)
             reading = r
         }
         guard let r = reading else { return }
         for role in [Role.cpu, .memory, .disk, .net] {
             if let probe = probe(role), let details = r.details(role) { measurements.setLast(details, of: probe) }
         }
+        measurements.setUploadPeak(fullNet)
+        measurements.setPublicAddress(.init(state: .single, address: "203.0.113.24"), family: .ipv4, lookedUpOn: link)
         measurements.advance(now: end)
+        let shot = measurements.snapshot(now: end)
         fixture = measurements
-        shown = Verdict.evaluate(VerdictInput(diagnostics: r.members(defaults.diagnostics), uploadPeakBps: fullNet))
+        fixtureShot = shot
+        fixtureLink = link
+        // The rules' own Findings: Settling needs time the fixture doesn't run.
+        shown = shot.findings
         processes = rows
         followedAdapter = name
         followedKind = kind
@@ -321,10 +334,53 @@ final class Monitor {
         tick += 1
     }
 
+    /// One second of the default Diagnostics' network Probes, from the fixture's latency in ms
+    /// (nil when lost), with Windows' offsets per Probe and a six-hop path to 1.1.1.1.
+    private func fixtureRounds(
+        _ m: inout Measurements, rtt: Double?, at t: Double, link: Link, random: inout Seeded
+    ) {
+        // The Diagnostics' own Probes, so their stats key matches the schedule's.
+        func member(_ url: String) -> Probe? { defaults.diagnostics.members.first { $0.entry.url.url == url }?.entry.url }
+        let results: [(String, Double?)] = [
+            ("icmp://gateway", 1.5 + random.next() * 3),
+            ("icmp://1.1.1.1", rtt),
+            ("icmp://[2606:4700:4700::1111]", rtt.map { $0 + 2.5 }),
+            ("https://1.1.1.1/", rtt.map { $0 * 3 + 4 }),
+            ("https://[2606:4700:4700::1111]/", rtt.map { $0 * 3 + 6 }),
+            ("dns://1.1.1.1", rtt.map { $0 + 0.8 }),
+            ("dns://system", rtt.map { $0 + 6 }),
+        ]
+        for (url, ms) in results {
+            guard let probe = member(url) else { continue }
+            let outcome: Measurements.Outcome = ms.map { .success(ms: $0) } ?? .failure
+            m.commit(.init(start: t, end: t + (ms ?? 1000) / 1000, link: link, probe: probe, outcome: outcome))
+        }
+        let path = ["192.168.1.1", "100.64.0.1", "68.86.92.25", "96.110.40.17", "173.245.63.1", "1.1.1.1"]
+        let hops = path.enumerated().map { n, addr in
+            let share = Double(n + 1) / Double(path.count)
+            let lost = n >= 2 && rtt == nil
+            return HopResult(
+                ttl: n + 1, addr: addr, rttMs: lost ? nil : (rtt ?? 30) * share + random.next(), reached: n + 1 == path.count)
+        }
+        if let trace = member("trace://1.1.1.1") {
+            m.recordSweep(hops, probe: trace, sentOn: link, start: t, end: t + 0.5)
+        }
+    }
+
     private func push(_ section: Section, _ value: Double) {
         var h = history[section, default: []]
         h.append(value)
         if h.count > Self.historyLength { h.removeFirst(h.count - Self.historyLength) }
         history[section] = h
+    }
+}
+
+/// A fixed sequence in 0–1, so every screenshot run draws the same jitter.
+struct Seeded {
+    private var state: UInt64 = 0x2545_F491_4F6C_DD1D
+
+    mutating func next() -> Double {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return Double(state >> 11) / Double(1 << 53)
     }
 }
