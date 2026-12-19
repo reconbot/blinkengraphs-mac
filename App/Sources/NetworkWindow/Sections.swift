@@ -234,12 +234,6 @@ extension NetworkWindow {
         }
     }
 
-    extension Card where Trailing == EmptyView {
-        init(title: String, accent: Color, @ViewBuilder content: () -> Content) {
-            self.init(title: title, accent: accent, trailing: { EmptyView() }, content: content)
-        }
-    }
-
     struct Footer: View {
         @Environment(\.palette) private var palette
 
@@ -285,5 +279,11 @@ extension NetworkWindow {
             .accessibilityLabel(prefix + address)
             .accessibilityHint("Copies the address")
         }
+    }
+}
+
+extension NetworkWindow.Card where Trailing == EmptyView {
+    init(title: String, accent: Color, @ViewBuilder content: () -> Content) {
+        self.init(title: title, accent: accent, trailing: { EmptyView() }, content: content)
     }
 }
