@@ -343,7 +343,7 @@ struct SettingsTab: View {
             }
             Card {
                 CardHeader(title: "Startup")
-                Toggle("Start at login", isOn: Binding(get: { startAtLogin }, set: setStartAtLogin))
+                Toggle("Start at login", isOn: Binding(get: { startAtLogin }, set: { setStartAtLogin($0) }))
             }
             Card {
                 CardHeader(title: "Updates")
