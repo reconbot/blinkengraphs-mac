@@ -80,6 +80,22 @@ enum StatusCommand {
         lines.append("Disk     \(pct(n("disk", "busy"))) · \(n("disk", "response_ms").map { "\(Int($0.rounded())) ms" } ?? "–")")
         lines.append("Network  ↓\(rate(n("net", "down"))) ↑\(rate(n("net", "up")))")
         for a in connection["addresses"] as? [String] ?? [] { lines.append("Address  \(a)") }
+        let pub = o["public"] as? [String: String] ?? [:]
+        for family in ["ipv4", "ipv6"] { if let a = pub[family] { lines.append("Public   \(a)") } }
+        let probes = o["probes"] as? [[String: Any]] ?? []
+        if !probes.isEmpty { lines.append("") }
+        for p in probes {
+            let name = "\(p["label"] as? String ?? "") (\(p["url"] as? String ?? ""))"
+            let value: String
+            if let reason = p["not_sent"] as? String {
+                value = reason
+            } else {
+                let rtt = (p["rtt_ms"] as? NSNumber).map { "\(Int($0.doubleValue.rounded())) ms" } ?? "–"
+                let loss = (p["loss"] as? NSNumber)?.doubleValue ?? 0
+                value = loss > 0 ? "\(rtt) · \(pct(loss * 100)) loss" : rtt
+            }
+            lines.append("\(name)  \(value)")
+        }
         return lines.joined(separator: "\n")
     }
 }
