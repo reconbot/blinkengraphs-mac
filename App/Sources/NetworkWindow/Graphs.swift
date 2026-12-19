@@ -42,11 +42,15 @@ extension NetworkWindow {
         /// point, a Paused one, and one whose results were all lost, so an outage is a gap in every
         /// graph of this series. The provisional edge, which can still change, is apart.
         var runs: (closed: [[(t: Double, v: Double)]], provisional: (t: Double, v: Double)?) {
-            var runs: [[(t: Double, v: Double)]] = [], run: [(t: Double, v: Double)] = []
+            var runs: [[(t: Double, v: Double)]] = []
+            var run: [(t: Double, v: Double)] = []
             var provisional: (t: Double, v: Double)?
             var end = Int.min
             for p in points {
-                if p.at > end || p.state != .value || p.provisional, !run.isEmpty { runs.append(run); run = [] }
+                if p.at > end || p.state != .value || p.provisional, !run.isEmpty {
+                    runs.append(run)
+                    run = []
+                }
                 end = p.at + p.width
                 guard p.state == .value, let v = p.value else { continue }
                 if p.provisional { provisional = (Double(p.at), v) } else { run.append((Double(p.at), v)) }
@@ -70,17 +74,21 @@ extension NetworkWindow {
 
         /// One line per graphed Probe on `link` (the default-route Link when nil); with `compare`,
         /// the first internet Probe on every measured Link instead, one color per Link (ADR 0014).
-        static func all(_ d: Dashboard, range: GraphRange, palette: Palette, aggregate: Aggregate,
-                        link: BlinkengraphsCore.Link? = nil, compare: Bool = false) -> [Series] {
+        static func all(
+            _ d: Dashboard, range: GraphRange, palette: Palette, aggregate: Aggregate,
+            link: BlinkengraphsCore.Link? = nil, compare: Bool = false
+        ) -> [Series] {
             guard let history = d.history else { return [] }
-            let span = span(d, range: range), now = Int(d.now.rounded(.down))
+            let span = span(d, range: range)
+            let now = Int(d.now.rounded(.down))
             func line(_ probe: Probe, on link: BlinkengraphsCore.Link, color: Color, label: String) -> Series? {
                 let source = history.source(HistoryKey(link: link, probe: probe))
                 let points = Graph.points(range, now: now, source: source, aggregate: aggregate)
                 guard points.contains(where: { $0.state != .paused }) else { return nil }
                 let summary = Graph.summary(range, now: now, source: source, aggregate: aggregate)
-                return Series(probe: probe, color: color, label: label, link: link, points: points,
-                              now: d.now, span: span, summary: summary.value, aggregate: aggregate, loss: summary.loss)
+                return Series(
+                    probe: probe, color: color, label: label, link: link, points: points,
+                    now: d.now, span: span, summary: summary.value, aggregate: aggregate, loss: summary.loss)
             }
             if compare {
                 guard let primary = d.primary else { return [] }
@@ -94,8 +102,9 @@ extension NetworkWindow {
             return graphed.compactMap { entry in
                 // Two Probes of one host share its label; what they send tells them apart.
                 let shared = graphed.filter { $0.label == entry.label }.count > 1
-                return line(entry.probe, on: link, color: palette.series(entry.slot),
-                            label: shared ? "\(entry.name) · \(entry.kind)" : entry.name)
+                return line(
+                    entry.probe, on: link, color: palette.series(entry.slot),
+                    label: shared ? "\(entry.name) · \(entry.kind)" : entry.name)
             }
         }
 
@@ -144,27 +153,31 @@ extension NetworkWindow {
                     .pickerStyle(.segmented)
                     .sensoryFeedback(.selection, trigger: compare.wrappedValue)
                 }
-                LatencyChart(series: shown, now: dashboard.now, span: Series.span(dashboard, range: range),
-                             label: range.rawValue, animate: animate && dashboard.live,
-                             markers: Series.routeChanges(dashboard, range: range))
-                    .frame(height: 190)
-                    .overlay {
-                        if all.isEmpty {
-                            Text(dashboard.path.satisfied ? "Collecting…" : "Paused: no network path")
-                                .font(.footnote).foregroundStyle(palette.textWeak)
-                        }
+                LatencyChart(
+                    series: shown, now: dashboard.now, span: Series.span(dashboard, range: range),
+                    label: range.rawValue, animate: animate && dashboard.live,
+                    markers: Series.routeChanges(dashboard, range: range)
+                )
+                .frame(height: 190)
+                .overlay {
+                    if all.isEmpty {
+                        Text(dashboard.path.satisfied ? "Collecting…" : "Paused: no network path")
+                            .font(.footnote).foregroundStyle(palette.textWeak)
                     }
+                }
                 VStack(spacing: 2) {
                     ForEach(all) { s in
-                        LegendRow(series: s, jitter: s.link == dashboard.path.link ? dashboard.stats[s.probe]?.jitterMs : nil,
-                                  hidden: hidden.contains(s.label))
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                withAnimation(.smooth) {
-                                    if hidden.remove(s.label) == nil { hidden.insert(s.label) }
-                                }
+                        LegendRow(
+                            series: s, jitter: s.link == dashboard.path.link ? dashboard.stats[s.probe]?.jitterMs : nil,
+                            hidden: hidden.contains(s.label)
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation(.smooth) {
+                                if hidden.remove(s.label) == nil { hidden.insert(s.label) }
                             }
-                            .sensoryFeedback(.selection, trigger: hidden.contains(s.label))
+                        }
+                        .sensoryFeedback(.selection, trigger: hidden.contains(s.label))
                     }
                 }
             }
@@ -189,12 +202,14 @@ extension NetworkWindow {
 
         var body: some View {
             // The area under a line is filled only when it is the one line shown: several fills hide each other.
-            let frame = ChartFrame(lines: lines, paused: paused, loss: worstLoss, markers: markers, yMax: yMax, span: span,
-                                   firstAt: series.compactMap { $0.points.first?.at }.min().map(Double.init),
-                                   grid: palette.cardEdge, weak: palette.textWeak, lossColor: palette.loss,
-                                   lineWidth: palette.lineWidth, dash: palette.dash("latency"), glow: palette.style.glow,
-                                   fill: series.count == 1 ? palette.style.fillOpacity : 0)
-            let now = now, animate = animate
+            let frame = ChartFrame(
+                lines: lines, paused: paused, loss: worstLoss, markers: markers, yMax: yMax, span: span,
+                firstAt: series.compactMap { $0.points.first?.at }.min().map(Double.init),
+                grid: palette.cardEdge, weak: palette.textWeak, lossColor: palette.loss,
+                lineWidth: palette.lineWidth, dash: palette.dash("latency"), glow: palette.style.glow,
+                fill: series.count == 1 ? palette.style.fillOpacity : 0)
+            let now = now
+            let animate = animate
             // About a pixel of movement per frame: 30 fps for 1m, rarely for 7d. SwiftUI may run this
             // TimelineView and its Canvas on its async-render thread rather than the main actor, so
             // both closures are @Sendable and read only `frame`; main-actor closures trap there.
@@ -280,15 +295,17 @@ extension NetworkWindow {
             let y = { (v: Double) in plot.maxY - CGFloat(min(v, yMax) / yMax) * plot.height }
             // Before the first point there is no data (rules/history.md, "Drawing").
             if let first = firstAt, first > edge - span {
-                clipped.fill(Path(CGRect(x: plot.minX, y: plot.minY, width: x(first) - plot.minX, height: plot.height)),
-                             with: .color(grid.opacity(0.35)))
+                clipped.fill(
+                    Path(CGRect(x: plot.minX, y: plot.minY, width: x(first) - plot.minX, height: plot.height)),
+                    with: .color(grid.opacity(0.35)))
             }
             // Paused: not measuring, never loss. A Pause is machine-wide, so every line shares it.
             for (start, width) in paused {
                 let band = CGRect(
                     x: x(start), y: plot.minY, width: max(1, x(start + width) - x(start)), height: plot.height)
-                clipped.fill(Path(band),
-                             with: .color(grid.opacity(0.7)))
+                clipped.fill(
+                    Path(band),
+                    with: .color(grid.opacity(0.7)))
             }
             var lastLabel = -CGFloat.infinity
             for m in markers {
@@ -302,21 +319,24 @@ extension NetworkWindow {
                 lastLabel = mx
                 // Right of the line, or left of it near the right edge, so "now" doesn't clip it.
                 let right = mx < plot.maxX - 56
-                clipped.draw(clipped.resolve(Text(m.to).font(.caption2).foregroundStyle(weak)),
-                             at: CGPoint(x: mx + (right ? 3 : -3), y: plot.minY + 1), anchor: right ? .topLeading : .topTrailing)
+                clipped.draw(
+                    clipped.resolve(Text(m.to).font(.caption2).foregroundStyle(weak)),
+                    at: CGPoint(x: mx + (right ? 3 : -3), y: plot.minY + 1), anchor: right ? .topLeading : .topTrailing)
             }
             // Loss along the floor, one tick per bucket at its worst Probe's loss.
             for (start, width, l) in loss {
-                let r = CGRect(x: x(start), y: plot.maxY - plot.height * 0.06,
-                               width: max(1, x(start + width) - x(start)), height: plot.height * 0.06)
+                let r = CGRect(
+                    x: x(start), y: plot.maxY - plot.height * 0.06,
+                    width: max(1, x(start + width) - x(start)), height: plot.height * 0.06)
                 clipped.fill(Path(r), with: .color(lossColor.opacity(0.25 + 0.75 * min(1, l * 2.5))))
             }
             for line in lines {
                 // The provisional edge can still change: drawn hollow.
                 if let p = line.provisional {
                     let c = CGPoint(x: x(p.t), y: y(p.v))
-                    clipped.stroke(Path(ellipseIn: CGRect(x: c.x - 2.5, y: c.y - 2.5, width: 5, height: 5)),
-                                   with: .color(line.color), lineWidth: max(1, lineWidth * 0.75))
+                    clipped.stroke(
+                        Path(ellipseIn: CGRect(x: c.x - 2.5, y: c.y - 2.5, width: 5, height: 5)),
+                        with: .color(line.color), lineWidth: max(1, lineWidth * 0.75))
                 }
                 for run in line.runs {
                     if run.count == 1, let p = run.first {
@@ -356,21 +376,31 @@ extension NetworkWindow {
             var v = 0.0
             while v <= yMax + 0.001 {
                 let y = plot.maxY - CGFloat(v / yMax) * plot.height
-                ctx.stroke(Path { $0.move(to: CGPoint(x: plot.minX, y: y)); $0.addLine(to: CGPoint(x: plot.maxX, y: y)) },
-                           with: shading, lineWidth: 0.5)
-                ctx.draw(Text("\(Int(v))").font(.caption2).foregroundStyle(weak),
-                         at: CGPoint(x: plot.minX - 4, y: y), anchor: .trailing)
+                ctx.stroke(
+                    Path {
+                        $0.move(to: CGPoint(x: plot.minX, y: y))
+                        $0.addLine(to: CGPoint(x: plot.maxX, y: y))
+                    },
+                    with: shading, lineWidth: 0.5)
+                ctx.draw(
+                    Text("\(Int(v))").font(.caption2).foregroundStyle(weak),
+                    at: CGPoint(x: plot.minX - 4, y: y), anchor: .trailing)
                 v += step
             }
             let ageStep = GraphRange.axisStep(span: span)
             var age = 0.0
             while age <= span + 0.001 {
                 let x = plot.maxX - CGFloat(age / span) * plot.width
-                ctx.stroke(Path { $0.move(to: CGPoint(x: x, y: plot.minY)); $0.addLine(to: CGPoint(x: x, y: plot.maxY)) },
-                           with: shading, style: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
-                ctx.draw(Text(axisLabel(-age)).font(.caption2).foregroundStyle(weak),
-                         at: CGPoint(x: x, y: plot.maxY + 3),
-                         anchor: age == 0 ? .topTrailing : age >= span - 0.001 ? .topLeading : .top)
+                ctx.stroke(
+                    Path {
+                        $0.move(to: CGPoint(x: x, y: plot.minY))
+                        $0.addLine(to: CGPoint(x: x, y: plot.maxY))
+                    },
+                    with: shading, style: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
+                ctx.draw(
+                    Text(axisLabel(-age)).font(.caption2).foregroundStyle(weak),
+                    at: CGPoint(x: x, y: plot.maxY + 3),
+                    anchor: age == 0 ? .topTrailing : age >= span - 0.001 ? .topLeading : .top)
                 age += ageStep
             }
         }
@@ -457,8 +487,11 @@ extension NetworkWindow {
         static func groups(_ d: Dashboard) -> [Group] {
             var out: [Group] = []
             for entry in d.layout.cards where d.stats[entry.probe] != nil || d.notSent[entry.probe] != nil {
-                if let i = out.firstIndex(where: { $0.id == entry.label }) { out[i].entries.append(entry) }
-                else { out.append(Group(entries: [entry])) }
+                if let i = out.firstIndex(where: { $0.id == entry.label }) {
+                    out[i].entries.append(entry)
+                } else {
+                    out.append(Group(entries: [entry]))
+                }
             }
             return out
         }
@@ -466,8 +499,9 @@ extension NetworkWindow {
         var body: some View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 12)], spacing: 12) {
                 ForEach(Self.groups(dashboard)) { group in
-                    ProbeCard(entries: group.entries, dashboard: dashboard,
-                              series: series.first { s in group.entries.contains { $0.probe == s.probe } })
+                    ProbeCard(
+                        entries: group.entries, dashboard: dashboard,
+                        series: series.first { s in group.entries.contains { $0.probe == s.probe } })
                 }
             }
         }
@@ -551,8 +585,9 @@ extension NetworkWindow {
         /// spec rules/probe-stats.md, "Shown latency": the chosen aggregate of the Probe's window.
         private func shown(_ p: Probe) -> Double? {
             guard let stats = dashboard.stats[p] else { return nil }
-            return ShownLatency.value(dashboard.window[p] ?? [], stats: stats, aggregate: aggregate, now: dashboard.now,
-                                      windowSeconds: dashboard.windowSeconds(p))
+            return ShownLatency.value(
+                dashboard.window[p] ?? [], stats: stats, aggregate: aggregate, now: dashboard.now,
+                windowSeconds: dashboard.windowSeconds(p))
         }
     }
 
@@ -581,8 +616,11 @@ extension NetworkWindow {
                         .foregroundStyle(series.color).symbolSize(16)
                 } else {
                     AreaMark(x: .value("t", p.t), y: .value("ms", p.v), series: .value("run", p.run), stacking: .unstacked)
-                        .foregroundStyle(LinearGradient(colors: [series.color.opacity(fill), series.color.opacity(0)],
-                                                        startPoint: .top, endPoint: .bottom))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [series.color.opacity(fill), series.color.opacity(0)],
+                                startPoint: .top, endPoint: .bottom)
+                        )
                         .interpolationMethod(.monotone)
                     LineMark(x: .value("t", p.t), y: .value("ms", p.v), series: .value("run", p.run))
                         .foregroundStyle(series.color)
@@ -621,7 +659,10 @@ extension NetworkWindow {
                     GridRow {
                         Text("#")
                         Text("Host").gridColumnAlignment(.leading)
-                        Text("Loss"); Text("Avg"); Text("Best"); Text("Wrst")
+                        Text("Loss")
+                        Text("Avg")
+                        Text("Best")
+                        Text("Wrst")
                     }
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(palette.textWeak)
@@ -633,7 +674,9 @@ extension NetworkWindow {
                                 host(row, worst: worst)
                                 Text(row.addr == nil ? "" : percent(row.loss))
                                     .foregroundStyle(row.loss > 0 ? palette.loss : palette.textWeak)
-                                Text(ms(row.avgMs)); Text(ms(row.bestMs)); Text(ms(row.worstMs))
+                                Text(ms(row.avgMs))
+                                Text(ms(row.bestMs))
+                                Text(ms(row.worstMs))
                             }
                             .foregroundStyle(palette.text)
                         case .silent(let ttls):
@@ -705,7 +748,9 @@ extension NetworkWindow {
             let primary = dashboard.primary.flatMap { state.stats[$0.probe] }
             let loss = state.stats.values.map(\.loss).max() ?? 0
             let chosen = !compare && state.link == selected
-            return Button { select(state.link) } label: {
+            return Button {
+                select(state.link)
+            } label: {
                 HStack(spacing: 10) {
                     Circle().fill(state.stats.isEmpty ? palette.textWeak : palette.severity(lead?.severity ?? .ok))
                         .frame(width: 9, height: 9)

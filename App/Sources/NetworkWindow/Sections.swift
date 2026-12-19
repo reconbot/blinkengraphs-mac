@@ -28,10 +28,12 @@ extension NetworkWindow {
                         .foregroundStyle(tint)
                         .symbolEffect(.pulse, isActive: lead?.severity == .crit)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text([link, lead.map { $0.domain == .clear ? "Verdict" : domainName($0.domain) } ?? "Verdict"]
-                            .compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption.weight(.semibold)).textCase(.uppercase).tracking(0.8)
-                            .foregroundStyle(tint)
+                        Text(
+                            [link, lead.map { $0.domain == .clear ? "Verdict" : domainName($0.domain) } ?? "Verdict"]
+                                .compactMap { $0 }.joined(separator: " · ")
+                        )
+                        .font(.caption.weight(.semibold)).textCase(.uppercase).tracking(0.8)
+                        .foregroundStyle(tint)
                         Text(off ? "Diagnostics off" : lead?.headline ?? "Measuring…")
                             .font(.system(.title3, design: palette.design, weight: .semibold))
                             .foregroundStyle(palette.text)
@@ -48,13 +50,17 @@ extension NetworkWindow {
             .padding(16)
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.06)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(
+                        LinearGradient(
+                            colors: [tint.opacity(0.22), tint.opacity(0.06)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
                     .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(palette.card))
             }
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(tint.opacity(0.55), lineWidth: max(1, palette.borderWidth)))
+                    .strokeBorder(tint.opacity(0.55), lineWidth: max(1, palette.borderWidth))
+            )
             .shadow(color: tint.opacity(scheme == .dark ? 0.35 : 0.15), radius: 18, y: 4)
             .animation(.smooth, value: lead)
             .accessibilityElement(children: .combine)
@@ -247,12 +253,10 @@ extension NetworkWindow {
         }
     }
 
-
     /// spec rules/probe-stats.md: displays show whole milliseconds.
     static func ms(_ v: Double?) -> String { v.map(RTT.display) ?? "—" }
 
     static func percent(_ loss: Double) -> String { "\(Int((loss * 100).rounded()))%" }
-
 
     /// An address a click copies, confirmed in place for a moment.
     private struct CopyableAddress: View {

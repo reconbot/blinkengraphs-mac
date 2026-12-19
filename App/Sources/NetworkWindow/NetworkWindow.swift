@@ -51,13 +51,15 @@ enum NetworkWindow {
             let aggregate = SpecResources.defaults.graphAggregate
             let series = Series.all(dashboard, range: range, palette: palette, aggregate: aggregate)
             let shownLink = chartLink.flatMap { l in dashboard.links.contains { $0.link == l } ? l : nil }
-            let chart = compare || shownLink != nil
+            let chart =
+                compare || shownLink != nil
                 ? Series.all(dashboard, range: range, palette: palette, aggregate: aggregate, link: shownLink, compare: compare)
                 : series
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    VerdictBanner(findings: networkFindings(dashboard), off: dashboard.diagnosticsOff,
-                                  link: dashboard.path.satisfied ? monitor.path.kind ?? dashboard.path.link.kindName : nil)
+                    VerdictBanner(
+                        findings: networkFindings(dashboard), off: dashboard.diagnosticsOff,
+                        link: dashboard.path.satisfied ? monitor.path.kind ?? dashboard.path.link.kindName : nil)
                     ConnectionChips(path: dashboard.path)
                     if dashboard.links.count > 1 {
                         NetworksCard(dashboard: dashboard, selected: shownLink ?? dashboard.path.link, compare: compare) { link in
@@ -67,8 +69,9 @@ enum NetworkWindow {
                             }
                         }
                     }
-                    LatencyCard(dashboard: dashboard, series: chart, range: $range, animate: true,
-                                link: shownLink ?? dashboard.path.link, compare: $compare)
+                    LatencyCard(
+                        dashboard: dashboard, series: chart, range: $range, animate: true,
+                        link: shownLink ?? dashboard.path.link, compare: $compare)
                     ProbeGrid(dashboard: dashboard, series: series)
                     if !dashboard.publicFamilies.isEmpty {
                         PublicAddressCard(readings: dashboard.publicAddress, families: dashboard.publicFamilies)
@@ -115,15 +118,18 @@ enum NetworkWindow {
         private func report(_ d: Dashboard, redact: Bool) -> String {
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
             let os = ProcessInfo.processInfo.operatingSystemVersion
-            return Report.text(ReportInput(
-                generatedAt: .now,
-                header: ["app \(version)", "spec \(SpecResources.specVersion)",
-                         "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"],
-                verdict: networkFindings(d), connection: d.path.facts,
-                probes: d.schedule.map(\.probe).filter { !$0.scheme.isLocal },
-                stats: d.stats, notSent: d.notSent, hops: d.hops, names: d.hopNames,
-                targets: d.layout.addresses
-            ), redact: redact)
+            return Report.text(
+                ReportInput(
+                    generatedAt: .now,
+                    header: [
+                        "app \(version)", "spec \(SpecResources.specVersion)",
+                        "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
+                    ],
+                    verdict: networkFindings(d), connection: d.path.facts,
+                    probes: d.schedule.map(\.probe).filter { !$0.scheme.isLocal },
+                    stats: d.stats, notSent: d.notSent, hops: d.hops, names: d.hopNames,
+                    targets: d.layout.addresses
+                ), redact: redact)
         }
     }
 }
