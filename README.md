@@ -20,7 +20,7 @@ Download `blinkengraphs-<version>-mac.zip` from [Releases](https://github.com/re
 
 ## Updates
 
-The app checks for updates daily and offers one in the Panel; nothing installs until you click Update and Relaunch. The gear menu has Check for Updates…, the daily check, and Include Prereleases: every push to `main` publishes a prerelease, and the five newest are kept. Updates are verified with an EdDSA key ([ADR 0005](docs/adr/0005-releases-and-self-update.md)). An administrator can turn them off with a configuration profile ([ADR 0006](docs/adr/0006-managed-updates.md)).
+The app checks for updates daily and offers one in the Panel; nothing installs until you click Update and Relaunch. The gear menu has Check for Updates…, the daily check, and Include Prereleases: every push to `main` publishes a prerelease, and the five newest are kept. Updates are verified with an EdDSA key ([ADR 0005](docs/adr/0005-releases-and-self-update.md)). 1.0 shipped before that key existed, so it can't update itself: install the next release by hand once, and updates work from there. An administrator can turn them off with a configuration profile ([ADR 0006](docs/adr/0006-managed-updates.md)).
 
 ## Command line
 
