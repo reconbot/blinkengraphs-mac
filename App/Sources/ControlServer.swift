@@ -119,6 +119,20 @@ enum StatusReport {
         if let name = monitor.followedAdapter { connection["interface"] = name }
         if let kind = monitor.followedKind { connection["kind"] = kind }
         object["connection"] = connection
+        if let shot = monitor.network {
+            object["probes"] = monitor.layout.cards.map { e -> [String: Any] in
+                var p: [String: Any] = ["label": e.label, "url": e.probe.url]
+                if let reason = shot.notSent[e.probe] { p["not_sent"] = reason.rawValue }
+                if let st = shot.stats[e.probe] {
+                    p["loss"] = st.loss
+                    if let rtt = st.rttMs { p["rtt_ms"] = rtt }
+                }
+                return p
+            }
+            var pub: [String: String] = [:]
+            for (family, r) in shot.publicAddress { pub[family.rawValue] = r.address }
+            object["public"] = pub
+        }
         object["paused"] = monitor.paused
         object["version"] = AppVersion.display
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
