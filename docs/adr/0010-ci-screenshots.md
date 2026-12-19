@@ -1,0 +1,9 @@
+# CI renders the Panel from the spec's fixtures, as Windows and iOS do
+
+**Status:** accepted
+
+The owner asked for screenshots in CI like Windows' ([win ADR 0004](https://github.com/reconbot/blinkengraphs-win/blob/main/docs/adr/0004-ci-screenshots-from-headless-rendering.md)) and iOS's. `Blinkengraphs --screenshots <scenarios> <out>` loads each of the spec's `fixtures/scenarios`, feeds its series to the Monitor as Meters, History and a Reading, judges the Verdict on the last values, and renders Overview, System and Network, in dark and light, to PNG with an `index.md`. Then it exits.
+
+- **Offscreen window, not `ImageRenderer`:** `ImageRenderer` draws AppKit-backed controls, such as segmented pickers and menus, as placeholders. An `NSHostingView` in a borderless window, captured with `cacheDisplay`, draws them as on screen. The `macos-26` runner has a window server.
+- **Fixtures hold no processes**, so the run invents five that fit the scenario's load. The Verdict is the rules' own, unsettled, since a fixture has no clock to settle on.
+- `screenshots.yml` pushes them to the `ci-screenshots` branch, at the commit's SHA and, for `main`, at `main/`, which the README shows. A pull request gets a comment with them.

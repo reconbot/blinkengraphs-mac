@@ -282,6 +282,45 @@ final class Monitor {
         }
     }
 
+    // MARK: - Fixtures
+
+    /// Shows a spec fixture scenario instead of this Mac (spec fixtures/), for CI screenshots:
+    /// each 0–1 series becomes the Meters, History ending now, and a Reading from its last value.
+    func show(_ f: Fixture, processes rows: [ProcessRow], name: String, kind: String, addresses: [String]) {
+        let end = now
+        let n = f.cpu.count
+        let fullNet = 12_500_000.0  // 100 Mbit/s fills the Network Meter.
+        for i in 0..<n {
+            var r = Reading(memoryUsed: f.memory[i])
+            r.cpu.busy = f.cpu[i] * 100
+            r.disk.disks = [ProbeDetails.Disk(busy: f.disk[i] * 100, responseMs: 1 + f.disk[i] * 40)]
+            r.net.down = f.down[i] * fullNet
+            r.net.up = f.up[i] * fullNet
+            r.memory.pressure = f.memory[i] > 0.9 ? .critical : f.memory[i] > 0.75 ? .warn : .normal
+            let t = end - Double(n - 1 - i) * f.intervalS
+            for (role, series, value) in Self.series(r) {
+                if let probe = probe(role), let value { measurements.recordLocal(probe, series: series, value: value, at: t) }
+            }
+            push(.cpu, f.cpu[i])
+            push(.memory, f.memory[i])
+            push(.disk, f.disk[i])
+            push(.network, Meter.cubeRoot(f.down[i] + f.up[i], max: 1))
+            reading = r
+        }
+        guard let r = reading else { return }
+        for role in [Role.cpu, .memory, .disk, .net] {
+            if let probe = probe(role), let details = r.details(role) { measurements.setLast(details, of: probe) }
+        }
+        measurements.advance(now: end)
+        let raw = Verdict.evaluate(VerdictInput(diagnostics: r.members(defaults.diagnostics), uploadPeakBps: fullNet))
+        findings = raw
+        processes = rows
+        followedAdapter = name
+        followedKind = kind
+        self.addresses = addresses
+        tick += 1
+    }
+
     private func push(_ section: Section, _ value: Double) {
         var h = history[section, default: []]
         h.append(value)
