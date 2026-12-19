@@ -40,17 +40,16 @@ struct PanelView: View {
 
     private func readout(_ section: Monitor.Section) -> String {
         guard let r = monitor.reading else { return "–" }
-        let s = r.sample
         switch section {
-        case .cpu: return s.cpuBusy.map { "\(Int($0.rounded()))%" } ?? "–"
+        case .cpu: return r.cpu.busy.map { "\(Int($0.rounded()))%" } ?? "–"
         case .memory:
             let used = r.memoryUsed.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
-            return s.memPressure.map { "\(used) · \($0.rawValue)" } ?? used
+            return r.memory.pressure.map { "\(used) · \($0.rawValue)" } ?? used
         case .disk:
-            guard let worst = s.disks.max(by: { $0.busy < $1.busy }) else { return "–" }
+            guard let worst = (r.disk.disks ?? []).max(by: { $0.busy < $1.busy }) else { return "–" }
             return "\(Int(worst.busy.rounded()))% · \(Int(worst.responseMs.rounded())) ms"
         case .network:
-            return "↓\(rate(s.netDown)) ↑\(rate(s.netUp))"
+            return "↓\(rate(r.net.down)) ↑\(rate(r.net.up))"
         }
     }
 

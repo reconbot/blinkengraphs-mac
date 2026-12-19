@@ -14,14 +14,6 @@ enum SpecResources {
         .flatMap { try? Data(contentsOf: $0) }
         .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }?["."] ?? "unknown"
 
-    /// `system_interval_ms`, which the shared Defaults type leaves out because iOS has no local Metrics.
-    static let systemIntervalMs: Int = {
-        let merged = DefaultsMerge.merge(json(data("defaults")), json(data("defaults.override"))) as? [String: Any]
-        return (merged?["system_interval_ms"] as? NSNumber)?.intValue ?? 1000
-    }()
-
-    private static func json(_ data: Data) -> Any { (try? JSONSerialization.jsonObject(with: data)) ?? [String: Any]() }
-
     private static func load<T>(_ name: String, _ decode: (Data) throws -> T) -> T {
         guard let value = try? decode(data(name)) else { fatalError("\(name).json missing or invalid") }
         return value
