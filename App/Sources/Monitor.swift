@@ -302,7 +302,7 @@ final class Monitor {
             push(.memory, f.memory[i])
             push(.disk, f.disk[i])
             push(.network, Meter.cubeRoot(f.down[i] + f.up[i], max: 1))
-            push(.latency, f.rtt[i])
+            push(.latency, f.rtt[i] ?? Self.lost)
             reading = r
         }
         guard let r = reading else { return }
