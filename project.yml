@@ -95,6 +95,8 @@ targets:
     dependencies:
       - package: BlinkengraphsKit
         product: BlinkengraphsCore
+      - package: BlinkengraphsKit
+        product: BlinkengraphsNet
     settings:
       base:
         PRODUCT_NAME: blinkengraphs
