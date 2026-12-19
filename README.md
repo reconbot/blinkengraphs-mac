@@ -2,7 +2,7 @@
 
 Menu-bar CPU, memory, disk, network and latency graphs for macOS, with a plain-language Verdict on why the Mac is slow or the network isn't responding.
 
-**Status:** early. The menu bar shows CPU, memory, disk and network Meters. The Panel gives the Verdict on local load and the network, with latency Probes, Hop Traces, the Public Address and the busiest processes. Needs macOS 26 or later. The [Windows](https://github.com/reconbot/blinkengraphs-win) and [iOS](https://github.com/reconbot/blinkengraphs-ios) versions ship today.
+**Status:** early. The menu bar shows CPU, memory, disk, network and latency Meters. The Panel gives the Verdict on local load and the network, with latency Probes, Hop Traces, the Public Address and the busiest processes. Needs macOS 26 or later. The [Windows](https://github.com/reconbot/blinkengraphs-win) and [iOS](https://github.com/reconbot/blinkengraphs-ios) versions ship today.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-overview.png" width="300" alt="The Panel's Overview while the CPU is pinned">

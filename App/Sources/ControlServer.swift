@@ -105,6 +105,7 @@ enum StatusReport {
         var object = (try? JSONSerialization.jsonObject(with: Data(record.utf8))) as? [String: Any] ?? [:]
         let r = monitor.reading
         let worst = (r?.disk.disks ?? []).max { $0.busy < $1.busy }
+        let latency = monitor.meteredProbe.flatMap { monitor.network?.stats[$0] }
         var memory = present(["used": r?.memoryUsed.map { $0 * 100 }, "page_ins": r?.memory.pageIns])
         if let pressure = r?.memory.pressure { memory["pressure"] = pressure.rawValue }
         object["sections"] = [
@@ -112,6 +113,7 @@ enum StatusReport {
             "memory": memory,
             "disk": present(["busy": worst?.busy, "response_ms": worst?.responseMs]),
             "net": present(["down": r?.net.down, "up": r?.net.up]),
+            "latency": present(["rtt_ms": latency?.rttMs, "loss": latency?.loss]),
         ]
         var connection: [String: Any] = ["addresses": monitor.addresses]
         if let name = monitor.followedAdapter { connection["interface"] = name }

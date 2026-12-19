@@ -9,9 +9,11 @@ struct Fixture: Decodable {
     var caption: String
     var intervalS: Double
     var cpu: [Double], memory: [Double], disk: [Double], down: [Double], up: [Double]
+    /// Null is a lost round.
+    var rtt: [Double?]
 
     enum CodingKeys: String, CodingKey {
-        case name, caption, cpu, memory, disk, down, up
+        case name, caption, cpu, memory, disk, down, up, rtt
         case intervalS = "interval_s"
     }
 }
@@ -35,8 +37,14 @@ enum ScreenshotRun {
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         var index = "| Scenario | Overview | System | Network |\n|---|---|---|---|\n"
         for file in files {
-            guard let data = try? Data(contentsOf: file), let fixture = try? JSONDecoder().decode(Fixture.self, from: data)
-            else { continue }
+            // A scenario that doesn't decode fails the run, rather than leaving a row out unseen.
+            let fixture: Fixture
+            do {
+                fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: file))
+            } catch {
+                FileHandle.standardError.write(Data("\(file.lastPathComponent): \(error)\n".utf8))
+                exit(1)
+            }
             let monitor = Monitor()
             monitor.show(
                 fixture, processes: processes(fixture), name: "en0", kind: "Wi-Fi", addresses: ["192.168.1.24", "2001:db8::24"])

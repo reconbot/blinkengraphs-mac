@@ -19,7 +19,7 @@ struct OverviewTab: View {
             HStack(spacing: 6) {
                 ForEach(Monitor.Section.allCases) { s in
                     Button {
-                        open(s == .network ? .network : .system)
+                        open(s == .network || s == .latency ? .network : .system)
                     } label: {
                         tile(s)
                     }
@@ -66,6 +66,7 @@ struct OverviewTab: View {
         case .memory: Format.percent(monitor.reading?.memoryUsed.map { $0 * 100 })
         case .disk: Format.percent((monitor.reading?.disk.disks ?? []).map(\.busy).max())
         case .network: ""
+        case .latency: monitor.latencyReadout
         }
     }
 }

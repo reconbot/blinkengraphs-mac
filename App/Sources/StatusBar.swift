@@ -60,9 +60,10 @@ final class StatusBar: NSObject {
                 let x0 = Double(i) * (meterWidth + Self.gap)
                 palette.tokens.ns(section.token).withAlphaComponent(0.18).setFill()
                 NSRect(x: x0, y: 0, width: meterWidth, height: Self.height).fill()
-                palette.tokens.ns(section.token).setFill()
                 // Newest at the right edge.
                 for (j, value) in history[section, default: []].suffix(Self.columns).reversed().enumerated() {
+                    let lost = value == Monitor.lost
+                    palette.tokens.ns(lost ? "color.loss" : section.token).setFill()
                     let h = max(1, min(value, 1) * Self.height)
                     NSRect(x: x0 + meterWidth - Double(j + 1) * Self.columnWidth, y: 0, width: Self.columnWidth, height: h).fill()
                 }
