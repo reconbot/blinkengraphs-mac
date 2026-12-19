@@ -35,7 +35,7 @@ enum ScreenshotRun {
         UserDefaults.standard.set(GraphRange.oneMinute.rawValue, forKey: AppSettings.Key.range)
         let files = ((try? FileManager.default.contentsOfDirectory(at: scenarios, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        var index = "| Scenario | Overview | System | Network |\n|---|---|---|---|\n"
+        var index = "| Scenario | Menu bar | Overview | System | Network |\n|---|---|---|---|---|\n"
         for file in files {
             // A scenario that doesn't decode fails the run, rather than leaving a row out unseen.
             let fixture: Fixture
@@ -49,6 +49,11 @@ enum ScreenshotRun {
             monitor.show(
                 fixture, processes: processes(fixture), name: "en0", kind: "Wi-Fi", addresses: ["192.168.1.24", "2001:db8::24"])
             var cells: [String] = []
+            for appearance in [Appearance.dark, .light] {
+                let name = "meters-\(fixture.name)\(appearance == .light ? "-light" : "").png"
+                meters(monitor: monitor, appearance: appearance, to: out.appendingPathComponent(name))
+                if appearance == .dark { cells.append("![\(fixture.caption), menu bar](\(name))") }
+            }
             for tab in [PanelTab.overview, .system, .network] {
                 for appearance in [Appearance.dark, .light] {
                     let name = "panel-\(fixture.name)-\(tab.rawValue.lowercased())\(appearance == .light ? "-light" : "").png"
@@ -79,6 +84,32 @@ enum ScreenshotRun {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
         host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    /// The Meters on a strip of menu bar, at 4× so the 2 pt columns stay sharp.
+    private static func meters(monitor: Monitor, appearance: Appearance, to url: URL) {
+        let dark = appearance == .dark
+        UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
+        let image = StatusBar.meters(monitor.history, palette: ThemeStore.shared.palette(dark: dark))
+        let pad = 8.0
+        let bar = 24.0
+        let scale = 4.0
+        let size = NSSize(width: image.size.width + pad * 2, height: bar)
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0)
+        else { return }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        // The menu bar's own colours, as macOS 26 draws it over a plain wallpaper.
+        (dark ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.92, alpha: 1)).setFill()
+        NSRect(origin: .zero, size: size).fill()
+        image.draw(in: NSRect(x: pad, y: (bar - image.size.height) / 2, width: image.size.width, height: image.size.height))
+        NSGraphicsContext.restoreGraphicsState()
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 
