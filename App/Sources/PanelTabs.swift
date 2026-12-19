@@ -364,13 +364,19 @@ struct LatencyCard: View {
                 HStack(spacing: 6) {
                     Circle().fill(palette.section(Palette.seriesSection(entry.slot))).frame(width: 6, height: 6)
                         .opacity(entry.graphed ? 1 : 0)
-                    Text(entry.label).lineLimit(1)
+                    Text(Self.name(entry)).lineLimit(1)
                     Spacer()
                     Text(Self.reading(entry.probe, shot)).monospacedDigit()
                 }
                 .font(.caption)
             }
         }
+    }
+
+    /// The label with its scheme, since Diagnostics gives ICMP and HTTPS the same label.
+    private static func name(_ entry: ProbeLayout.Entry) -> String {
+        let label = entry.label.prefix(1).uppercased() + entry.label.dropFirst()
+        return "\(label) · \(entry.probe.scheme.rawValue.uppercased())"
     }
 
     private static func reading(_ probe: Probe, _ shot: Measurements.Snapshot?) -> String {
