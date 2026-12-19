@@ -8,10 +8,10 @@ struct Fixture: Decodable {
     var name: String
     var caption: String
     var intervalS: Double
-    var cpu: [Double], memory: [Double], disk: [Double], down: [Double], up: [Double]
+    var cpu: [Double], memory: [Double], disk: [Double], down: [Double], up: [Double], rtt: [Double]
 
     enum CodingKeys: String, CodingKey {
-        case name, caption, cpu, memory, disk, down, up
+        case name, caption, cpu, memory, disk, down, up, rtt
         case intervalS = "interval_s"
     }
 }

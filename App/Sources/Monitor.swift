@@ -16,6 +16,7 @@ final class Monitor {
         case memory = "Memory"
         case disk = "Disk"
         case network = "Network"
+        case latency = "Latency"
         var id: Self { self }
         /// The spec's Section name, as tokens and Themes spell it.
         var name: String { rawValue.lowercased() }
@@ -43,7 +44,8 @@ final class Monitor {
         _ = tick
         return fixture?.episodes ?? engine.episodes
     }
-    /// 0–1 per Section, oldest first, at most `historyLength`: the Meters.
+    /// 0–1 per Section, oldest first, at most `historyLength`: the Meters. A lost round on the
+    /// Latency Meter is `Monitor.lost`.
     private(set) var history: [Section: [Double]] = [:]
     /// Bumped each tick, so ranged graphs read History again.
     private(set) var tick = 0
@@ -118,6 +120,19 @@ final class Monitor {
             aggregate: defaults.graphAggregate)
     }
 
+    /// A Latency Meter column for a round that got no reply: drawn full height in the loss colour.
+    static let lost = Double.infinity
+
+    /// The Probe the Latency Meter follows: the first with latency on its Meter (spec defaults.json).
+    var meteredProbe: Probe? { engine.schedule.first { $0.meter.contains(Probe.latency) }?.probe }
+
+    /// The metered Probe's last round on the Meter's scale, or `lost`; nil before its first round.
+    private var latencyColumn: Double? {
+        guard let probe = meteredProbe, let last = engine.snapshot.window[probe]?.last else { return nil }
+        guard let rtt = last.rttMs else { return Self.lost }
+        return Meter.latency(rtt, baselineMs: engine.snapshot.stats[probe]?.baselineMs)
+    }
+
     /// The network Probes as the Panel shows them: labels, order and colour slots.
     var layout: ProbeLayout { ProbeLayout(engine.schedule) }
 
@@ -162,6 +177,7 @@ final class Monitor {
         push(.memory, r.memoryUsed ?? 0)
         push(.disk, ((r.disk.disks ?? []).map(\.busy).max() ?? 0) / 100)
         push(.network, Meter.cubeRoot((r.net.down ?? 0) + (r.net.up ?? 0), max: peakDown + peakUp))
+        push(.latency, latencyColumn ?? 0)
         record(r, at: now)
         tick += 1
     }
@@ -286,6 +302,7 @@ final class Monitor {
             push(.memory, f.memory[i])
             push(.disk, f.disk[i])
             push(.network, Meter.cubeRoot(f.down[i] + f.up[i], max: 1))
+            push(.latency, f.rtt[i])
             reading = r
         }
         guard let r = reading else { return }

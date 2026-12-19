@@ -211,7 +211,15 @@ extension Monitor {
             guard let worst = (r.disk.disks ?? []).max(by: { $0.busy < $1.busy }) else { return "–" }
             return "\(Format.percent(worst.busy)) · \(Format.ms(worst.responseMs))"
         case .network: return "↓\(Format.rate(r.net.down)) ↑\(Format.rate(r.net.up))"
+        case .latency: return latencyReadout
         }
+    }
+
+    /// The metered Probe's shown latency, and its loss when it has any.
+    var latencyReadout: String {
+        guard let probe = meteredProbe, let stats = network?.stats[probe] else { return "–" }
+        let rtt = stats.rttMs.map(Format.ms) ?? "–"
+        return stats.loss > 0 ? "\(rtt) · \(Format.percent(stats.loss * 100))" : rtt
     }
 
     /// A Section's newest 0–1 value, for its warning color.
