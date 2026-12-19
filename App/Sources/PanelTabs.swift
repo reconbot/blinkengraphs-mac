@@ -143,20 +143,22 @@ private struct ConnectionCard: View {
 struct SystemTab: View {
     let monitor: Monitor
     @AppStorage(AppSettings.Key.processSort) private var sort = ProcessSort.impact
+    @AppStorage(AppSettings.Key.range) private var range = GraphRange.fifteenMinutes
     @Environment(\.palette) private var palette
 
     var body: some View {
         let d = monitor.reading?.detail
         VStack(alignment: .leading, spacing: 8) {
+            RangePicker(range: $range)
             HStack(alignment: .top, spacing: 8) {
                 Card {
                     header(.cpu)
-                    Sparkline(values: monitor.history[.cpu] ?? [], section: "cpu").frame(height: 44)
+                    graph(.cpu, "busy", "cpu")
                     Cores(busy: d?.cores ?? [])
                 }
                 Card {
                     header(.memory)
-                    Sparkline(values: monitor.history[.memory] ?? [], section: "memory").frame(height: 44)
+                    graph(.memory, "commit", "memory")
                     detail("Compressed", Format.bytes(d?.compressedBytes.map(Double.init)))
                     detail("Swap used", Format.bytes(d?.swapUsedBytes.map(Double.init)))
                     detail("Paging in", Format.rate(monitor.reading?.memory.pageIns))
@@ -164,7 +166,7 @@ struct SystemTab: View {
             }
             Card {
                 header(.disk)
-                Sparkline(values: monitor.history[.disk] ?? [], section: "disk").frame(height: 36)
+                graph(.disk, "busy", "disk")
                 HStack {
                     detail("Read", Format.rate(d?.diskRead))
                     detail("Write", Format.rate(d?.diskWrite))
@@ -172,6 +174,12 @@ struct SystemTab: View {
             }
             Card { ProcessTable(rows: monitor.processes, sort: $sort) }
         }
+    }
+
+    /// A percentage series from History over the chosen range.
+    private func graph(_ role: Role, _ series: String, _ section: String) -> some View {
+        let points = monitor.probe(role).map { monitor.graph($0, series: series, range: range) } ?? []
+        return HistoryGraph(lines: [.init(points: points, section: section)], top: 100).frame(height: 44)
     }
 
     private func header(_ s: Monitor.Section) -> some View {
@@ -285,13 +293,20 @@ private struct ImpactBar: View {
 /// it with the kit's shared network code.
 struct NetworkTab: View {
     let monitor: Monitor
+    @AppStorage(AppSettings.Key.range) private var range = GraphRange.fifteenMinutes
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            RangePicker(range: $range)
             Card {
                 CardHeader(title: "Network", color: palette.section("network"), value: monitor.readout(.network))
-                Sparkline(values: monitor.history[.network] ?? [], section: "network").frame(height: 44)
+                throughput.frame(height: 60)
+                HStack(spacing: 10) {
+                    Label("Down", systemImage: "arrow.down").foregroundStyle(palette.section("network"))
+                    Label("Up", systemImage: "arrow.up").foregroundStyle(palette.section("upload"))
+                }
+                .font(.caption2)
                 let rates = (monitor.reading?.detail.interfaces ?? [:]).sorted { $0.key < $1.key }
                 ForEach(rates, id: \.key) { name, rate in
                     HStack {
@@ -306,6 +321,17 @@ struct NetworkTab: View {
             Text("Latency Probes, the Hop Trace and the Public Address are coming to this tab.")
                 .font(.caption).foregroundStyle(palette.textWeak)
         }
+    }
+}
+
+extension NetworkTab {
+    /// Down and up on one scale, rounded up to a readable ceiling.
+    private var throughput: some View {
+        let probe = monitor.probe(.net)
+        let down = probe.map { monitor.graph($0, series: "down", range: range) } ?? []
+        let up = probe.map { monitor.graph($0, series: "up", range: range) } ?? []
+        let top = GraphScale.niceCeiling((down + up).compactMap(\.value).max() ?? 1)
+        return HistoryGraph(lines: [.init(points: down, section: "network"), .init(points: up, section: "upload")], top: top)
     }
 }
 

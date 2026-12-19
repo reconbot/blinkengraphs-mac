@@ -211,3 +211,64 @@ extension Monitor {
     /// A Section's newest 0–1 value, for its warning color.
     func share(_ section: Section) -> Double { history[section]?.last ?? 0 }
 }
+
+// MARK: - History graphs
+
+/// One or more of History's series over a range (spec rules/history.md, "Drawing"): a gap
+/// where nothing was measured, each value over `top`.
+struct HistoryGraph: View {
+    struct Line {
+        var points: [GraphPoint]
+        var section: String
+    }
+
+    let lines: [Line]
+    let top: Double
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        GeometryReader { geo in
+            let all = lines.flatMap(\.points)
+            let start = Double(all.map(\.at).min() ?? 0)
+            let end = Double(all.map { $0.at + $0.width }.max() ?? 1)
+            let span = max(end - start, 1)
+            ZStack {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    let color = palette.section(line.section)
+                    Path { p in
+                        var drawing = false
+                        for point in line.points {
+                            guard let v = point.value else {
+                                drawing = false
+                                continue
+                            }
+                            let xy = CGPoint(
+                                x: (Double(point.at) + Double(point.width) / 2 - start) / span * geo.size.width,
+                                y: geo.size.height * (1 - min(max(v / max(top, 1e-9), 0), 1)))
+                            if drawing { p.addLine(to: xy) } else { p.move(to: xy) }
+                            drawing = true
+                        }
+                    }
+                    .stroke(
+                        color,
+                        style: StrokeStyle(lineWidth: palette.style.lineWidth, lineJoin: .round, dash: palette.dash(line.section))
+                    )
+                }
+            }
+        }
+        .background(palette.cardEdge.opacity(0.25), in: .rect(cornerRadius: 3))
+    }
+}
+
+/// The range every ranged graph shows, as on Windows: 1m to All.
+struct RangePicker: View {
+    @Binding var range: GraphRange
+
+    var body: some View {
+        Picker("Range", selection: $range) {
+            ForEach(GraphRange.allCases) { Text($0.rawValue).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+}
