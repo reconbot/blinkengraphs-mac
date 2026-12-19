@@ -68,7 +68,7 @@ jobs:
             sleep $((attempt * 3))
           done
           prefix="https://raw.githubusercontent.com/${{ github.repository }}/ci-screenshots/$SHA/"
-          sed "s#](\([^)]*\.png\))#](${prefix}\1)#" ../out/index.md > ../index.md
+          sed "s#](\([^)]*\.png\))#](${prefix}\1)#g" ../out/index.md > ../index.md
           { echo "## Screenshots"; cat ../index.md; } >> "$GITHUB_STEP_SUMMARY"
       - if: github.event_name == 'pull_request'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
