@@ -50,12 +50,16 @@ final class StatusBar: NSObject {
 
     private func redraw() {
         let dark = item.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let palette = ThemeStore.shared.palette(dark: dark)
+        item.button?.image = Self.meters(monitor.history, palette: ThemeStore.shared.palette(dark: dark))
+        item.button?.toolTip = monitor.findings.first?.headline
+    }
+
+    /// Every Section's Meter side by side, as the menu bar shows them; CI screenshots draw the same.
+    static func meters(_ history: [Monitor.Section: [Double]], palette: Palette) -> NSImage {
         let sections = Monitor.Section.allCases
         let meterWidth = Double(Self.columns) * Self.columnWidth
         let size = NSSize(width: Double(sections.count) * meterWidth + Double(sections.count - 1) * Self.gap, height: Self.height)
-        let history = monitor.history
-        item.button?.image = NSImage(size: size, flipped: false) { _ in
+        return NSImage(size: size, flipped: false) { _ in
             for (i, section) in sections.enumerated() {
                 let x0 = Double(i) * (meterWidth + Self.gap)
                 palette.tokens.ns(section.token).withAlphaComponent(0.18).setFill()
@@ -70,7 +74,6 @@ final class StatusBar: NSObject {
             }
             return true
         }
-        item.button?.toolTip = monitor.findings.first?.headline
     }
 }
 
