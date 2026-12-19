@@ -300,6 +300,8 @@ struct NetworkTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Button("Open the Network window", systemImage: "macwindow") { NetworkWindow.open(monitor: monitor) }
+                .help("Every Probe, the Networks and a copyable report, in a window that stays open")
             RangePicker(range: $range)
             LatencyCard(monitor: monitor, range: range)
             Card {
