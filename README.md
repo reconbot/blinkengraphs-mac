@@ -31,8 +31,10 @@ Settings › Install Command Line Tool… puts `blinkengraphs`, and the short `b
 | `blinkengraphs` | its version and help |
 | `blinkengraphs start` | start the app, unless it is already running |
 | `blinkengraphs restart` | quit the running app, whatever its version, and start this one |
-| `blinkengraphs status` | the Verdict and each Section's reading; `--json` for scripts, as the spec's Verdict record with the rest beside it |
+| `blinkengraphs status` | the Verdict, each Section's reading, each Probe's latency and the Public Address; `--json` for scripts, as the spec's Verdict record with the rest beside it |
 | `blinkengraphs watch` | `status` every second until Ctrl+C; `--every S`, `--json` (one object per line) |
+| `blinkengraphs probe [URL ...]` | a live round-trip graph per Probe, as gping draws, above the hops of each `trace://`, as mtr lists them, with reverse DNS names. A Probe is a spec URL: `icmp://host`, `tcp://host:port`, `dns://host`, `http(s)://…` or `trace://host`; a bare host or `gateway` is ICMP. `--count N` stops after N rounds with a report, `--every S` paces them, `--plain` prints a line per round. Piped, or with `--json`, stdout gets each round's spec Result record. Needs no app |
+| `blinkengraphs linkcheck` | a Markdown report of the interfaces, the route each Diagnostics host takes, and an echo to each pinned to each interface; `--raw` keeps addresses unmasked |
 | `blinkengraphs export [PATH]` | stored History as the spec's Export Rows, CSV or JSON Lines (`--format csv\|jsonl`), filtered by `--since`/`--until` (`24h`, `7d` or a UTC date), `--series GLOB` and `--resolution 5m\|1h\|1d`; `-` writes to stdout |
 | `blinkengraphs series` | each stored series with its resolutions, first and last time and row count; `--json` |
 | `blinkengraphs get [KEY]` | settings, or the ones named; `--json` |

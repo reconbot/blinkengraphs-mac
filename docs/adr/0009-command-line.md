@@ -11,6 +11,4 @@ The owner asked for the `blinkengraphs` command line on the Mac, as on Windows (
 - **Output:** `status --json` is the spec's Verdict record with `sections`, `connection`, `paused` and `version` beside it (win ADR 0043). `export` writes the spec's Export Rows (`rules/records.md`) in CSV or JSON Lines.
 - **`update`:** `update --check` reads the appcast and compares build numbers, honoring Include Prereleases; plain `update` asks the app to show Sparkle's update window. Sparkle has no unattended install for an app it doesn't run inside.
 
-## Not yet
-
-- `probe` and `linkcheck`, which need the Probe runner that the kit's network product is bringing.
+- **`probe` and `linkcheck`** send on their own through the kit's `BlinkengraphsNet` runners and need no app. `probe` covers Windows' live graph, hop tables, `--count` report, `--plain` and piped Result records (win ADR 0040, 0043); it has no keys, scroll-back or `--log` yet. `linkcheck` is the Mac's version of Windows' field report: interfaces, routes and pinned echoes, without Windows' Tailscale and resume sections.

@@ -11,12 +11,17 @@ let usage = """
       start                 start the app, unless it is already running
       restart               quit the running app and start this one
       quit                  save and close the app
-      status [--json]       the Verdict and each Section's reading
+      status [--json]       the Verdict, each Section's reading and each Probe's latency
       watch [--every S] [--json]
                             status every S seconds (default 1) until Ctrl+C
       export [PATH|-] [--format csv|jsonl] [--since T] [--until T] [--series GLOB] [--resolution 5m|1h|1d]
                             stored History as the spec's Export Rows; T is 24h, 7d or a UTC date
       series [--json]       each stored series, its resolutions, first and last time and row count
+      probe [URL ...] [--count N] [--every S] [--plain] [--json]
+                            a live latency graph per Probe and the hops of each trace://; a bare
+                            host or `gateway` is ICMP. Piped or --json: one Result record per Round
+      linkcheck [--raw]     a Markdown report of interfaces, routes and pinned echoes; --raw
+                            keeps addresses unmasked
       get [KEY ...] [--json]
                             settings, or the ones named
       set --KEY=VALUE ...   change settings; --reset=KEY restores a default
@@ -102,6 +107,26 @@ func main() {
     case "watch":
         let every = args.option("--every").flatMap(Double.init) ?? 1
         StatusCommand.watch(every: max(every, 0.2), json: args.flag("--json"))
+    case "probe":
+        let count = args.option("--count").flatMap(Int.init)
+        let every = max(args.option("--every").flatMap(Double.init) ?? 1, 0.2)
+        let plain = args.flag("--plain")
+        let json = args.flag("--json")
+        let urls = args.list
+        let done = DispatchSemaphore(value: 0)
+        Task {
+            await ProbeCommand.run(urls: urls, count: count, every: every, plain: plain, json: json)
+            done.signal()
+        }
+        done.wait()
+    case "linkcheck":
+        let raw = args.flag("--raw")
+        let done = DispatchSemaphore(value: 0)
+        Task {
+            await LinkcheckCommand.run(raw: raw)
+            done.signal()
+        }
+        done.wait()
     case "export":
         ExportCommand.run(&args)
     case "series":
