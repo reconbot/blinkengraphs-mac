@@ -35,14 +35,14 @@ final class ControlServer {
             return
         }
         listener = fd
-        source = Self.listen(fd, on: queue) { [weak self] request in
+        source = Self.accepting(fd, on: queue) { [weak self] request in
             await self?.answer(request)
         }
     }
 
     // Built outside the main actor: the handler runs on `queue`, and a closure formed in a
     // main-actor method would trap there under Swift 6's isolation checks.
-    private nonisolated static func listen(
+    private nonisolated static func accepting(
         _ fd: Int32, on queue: DispatchQueue, _ answer: @escaping @Sendable (Control.Request) async -> Control.Reply?
     ) -> DispatchSourceRead {
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
