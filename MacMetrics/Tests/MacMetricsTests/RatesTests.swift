@@ -99,3 +99,38 @@ private func counters(at: Double, _ edit: (inout Counters) -> Void = { _ in }) -
         ])
     #expect(Rates.reading(from: a, to: b, followed: nil).members(off).isEmpty)
 }
+
+@Test func eachCoreHasItsOwnBusyShare() {
+    let a = counters(at: 0) {
+        $0.cores = [.init(user: 0, system: 0, idle: 0, nice: 0), .init(user: 0, system: 0, idle: 0, nice: 0)]
+    }
+    let b = counters(at: 1) {
+        $0.cores = [.init(user: 10, system: 0, idle: 10, nice: 0), .init(user: 0, system: 0, idle: 10, nice: 0)]
+    }
+    #expect(Rates.reading(from: a, to: b, followed: nil).detail.cores == [50, 0])
+}
+
+@Test func diskThroughputSumsEveryDisk() {
+    let a = counters(at: 0) {
+        $0.disks = [
+            1: .init(operations: 0, totalTimeNs: 0, bytesRead: 0, bytesWritten: 0), 2: .init(operations: 0, totalTimeNs: 0),
+        ]
+    }
+    let b = counters(at: 2) {
+        $0.disks = [
+            1: .init(operations: 0, totalTimeNs: 0, bytesRead: 4_000, bytesWritten: 2_000),
+            2: .init(operations: 0, totalTimeNs: 0, bytesRead: 2_000),
+        ]
+    }
+    let detail = Rates.reading(from: a, to: b, followed: nil).detail
+    #expect(detail.diskRead == 3_000)
+    #expect(detail.diskWrite == 1_000)
+}
+
+@Test func everyInterfaceThatMovedHasARate() {
+    let a = counters(at: 0) { $0.interfaces = ["en0": .init(bytesIn: 0, bytesOut: 0), "lo0": .init(bytesIn: 0, bytesOut: 0)] }
+    let b = counters(at: 1) { $0.interfaces = ["en0": .init(bytesIn: 100, bytesOut: 50), "lo0": .init(bytesIn: 0, bytesOut: 0)] }
+    let r = Rates.reading(from: a, to: b, followed: "en0")
+    #expect(r.detail.interfaces == ["en0": .init(down: 100, up: 50)])
+    #expect(r.net.down == 100)
+}

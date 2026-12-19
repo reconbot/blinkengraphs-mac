@@ -15,7 +15,11 @@ final class StatusBar: NSObject {
         self.monitor = monitor
         super.init()
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: PanelView(monitor: monitor, updates: updates))
+        popover.delegate = self
+        let hosting = NSHostingController(rootView: Themed { PanelView(monitor: monitor, updates: updates) })
+        // The popover follows the tab's height as it changes.
+        hosting.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = hosting
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.setAccessibilityLabel("blinkengraphs")
@@ -46,7 +50,7 @@ final class StatusBar: NSObject {
 
     private func redraw() {
         let dark = item.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let tokens = dark ? SpecResources.tokens : SpecResources.lightTokens
+        let palette = ThemeStore.shared.palette(dark: dark)
         let sections = Monitor.Section.allCases
         let meterWidth = Double(Self.columns) * Self.columnWidth
         let size = NSSize(width: Double(sections.count) * meterWidth + Double(sections.count - 1) * Self.gap, height: Self.height)
@@ -54,9 +58,9 @@ final class StatusBar: NSObject {
         item.button?.image = NSImage(size: size, flipped: false) { _ in
             for (i, section) in sections.enumerated() {
                 let x0 = Double(i) * (meterWidth + Self.gap)
-                tokens.ns(section.token).withAlphaComponent(0.18).setFill()
+                palette.tokens.ns(section.token).withAlphaComponent(0.18).setFill()
                 NSRect(x: x0, y: 0, width: meterWidth, height: Self.height).fill()
-                tokens.ns(section.token).setFill()
+                palette.tokens.ns(section.token).setFill()
                 // Newest at the right edge.
                 for (j, value) in history[section, default: []].suffix(Self.columns).reversed().enumerated() {
                     let h = max(1, min(value, 1) * Self.height)
@@ -67,4 +71,9 @@ final class StatusBar: NSObject {
         }
         item.button?.toolTip = monitor.findings.first?.headline
     }
+}
+
+extension StatusBar: NSPopoverDelegate {
+    func popoverWillShow(_ notification: Notification) { monitor.panelOpen = true }
+    func popoverDidClose(_ notification: Notification) { monitor.panelOpen = false }
 }

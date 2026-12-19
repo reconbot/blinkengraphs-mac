@@ -2,142 +2,212 @@ import BlinkengraphsCore
 import MacMetrics
 import SwiftUI
 
-/// The Panel: the Verdict, then each Section's current value and recent history.
+/// The Panel's tabs, as on Windows: Overview is the Verdict's evidence, System and Network the
+/// detail behind it, Settings the choices (win ADR 0045, 0046).
+enum PanelTab: String, CaseIterable, Identifiable {
+    case overview = "Overview"
+    case system = "System"
+    case network = "Network"
+    case settings = "Settings"
+    var id: Self { self }
+}
+
+/// The Panel: the Verdict above every tab, then the chosen tab.
 struct PanelView: View {
     let monitor: Monitor
-    @Bindable var updates: Updates
-    @Environment(\.colorScheme) private var scheme
+    let updates: Updates
+    @State private var tab = PanelTab.overview
+    @Environment(\.palette) private var palette
+
+    static let width = 440.0
 
     var body: some View {
-        let tokens = Tokens.forScheme(scheme)
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(monitor.findings.enumerated()), id: \.offset) { _, finding in
-                    Label(
-                        finding.headline,
-                        systemImage: finding.severity == .ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-                    )
-                    .foregroundStyle(tokens.ui(finding.severity.token))
-                    .font(.headline)
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Tab", selection: $tab) {
+                ForEach(PanelTab.allCases) { Text($0.rawValue).tag($0) }
             }
-            Divider()
-            ForEach(Monitor.Section.allCases) { section in
-                HStack {
-                    Text(section.rawValue).frame(width: 64, alignment: .leading)
-                    Sparkline(values: monitor.history[section, default: []], color: tokens.ui(section.token))
-                        .frame(height: 24)
-                    Text(readout(section)).monospacedDigit().frame(width: 110, alignment: .trailing)
-                }
-            }
-            if !monitor.episodes.list.isEmpty {
-                Divider()
-                RecentEvents(episodes: monitor.episodes.newest(5), tokens: tokens)
-            }
-            Divider()
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            VerdictBanner(findings: monitor.findings)
             if let version = updates.available {
-                // Offered, never installed unasked (docs/adr/0005).
-                HStack {
-                    Label("blinkengraphs \(version) is available", systemImage: "arrow.down.circle.fill")
-                    Spacer()
-                    Button("Update and Relaunch…") { updates.check() }.buttonStyle(.borderedProminent)
-                }
-                .font(.callout)
-                Divider()
+                UpdateOffer(version: version) { updates.check() }
             }
-            HStack {
-                Text(monitor.followedAdapter.map { "Following \($0)" } ?? "No network").foregroundStyle(.secondary)
-                Spacer()
-                Menu {
-                    Text("blinkengraphs \(AppVersion.display)")
-                    if updates.managed {
-                        Text("Updates are turned off by your organization's policy")
-                    } else if !updates.enabled {
-                        Text("This build doesn't update itself")
-                    } else {
-                        Button("Check for Updates…") { updates.check() }.disabled(!updates.canCheck)
-                        Toggle("Check for Updates Automatically", isOn: $updates.automaticallyChecks)
-                        Toggle("Include Prereleases", isOn: $updates.includePrereleases)
-                    }
-                    Divider()
-                    Button("Quit blinkengraphs") { NSApplication.shared.terminate(nil) }
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
+            switch tab {
+            case .overview: OverviewTab(monitor: monitor, open: { tab = $0 })
+            case .system: SystemTab(monitor: monitor)
+            case .network: NetworkTab(monitor: monitor)
+            case .settings: SettingsTab(updates: updates)
             }
-            .font(.caption)
+            Footer(monitor: monitor)
         }
-        .padding(14)
-        .frame(width: 380)
-    }
-
-    private func readout(_ section: Monitor.Section) -> String {
-        guard let r = monitor.reading else { return "–" }
-        switch section {
-        case .cpu: return r.cpu.busy.map { "\(Int($0.rounded()))%" } ?? "–"
-        case .memory:
-            let used = r.memoryUsed.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
-            return r.memory.pressure.map { "\(used) · \($0.rawValue)" } ?? used
-        case .disk:
-            guard let worst = (r.disk.disks ?? []).max(by: { $0.busy < $1.busy }) else { return "–" }
-            return "\(Int(worst.busy.rounded()))% · \(Int(worst.responseMs.rounded())) ms"
-        case .network:
-            return "↓\(rate(r.net.down)) ↑\(rate(r.net.up))"
-        }
-    }
-
-    private func rate(_ bps: Double?) -> String {
-        guard let b = bps else { return "–" }
-        return Int64(b).formatted(.byteCount(style: .decimal)) + "/s"
+        .padding(12)
+        .frame(width: Self.width)
+        .background(palette.background)
+        .foregroundStyle(palette.text)
     }
 }
 
-private struct Sparkline: View {
+// MARK: - Shared pieces
+
+/// A card in the Theme's surface colors, corner radius and border.
+struct Card<Content: View>: View {
+    var accent: Color?
+    @ViewBuilder var content: Content
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) { content }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.card, in: .rect(cornerRadius: palette.style.cornerRadius))
+            .overlay(
+                RoundedRectangle(cornerRadius: palette.style.cornerRadius)
+                    .strokeBorder(palette.cardEdge, lineWidth: palette.style.borderWidth))
+    }
+}
+
+struct CardHeader: View {
+    let title: String
+    var color: Color?
+    var value: String?
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(color ?? palette.text)
+            Spacer()
+            if let value { Text(value).font(.subheadline.weight(.semibold)).monospacedDigit() }
+        }
+    }
+}
+
+/// A 0–1 series, newest at the right, drawn in the Theme's line width, fill and stroke.
+struct Sparkline: View {
     let values: [Double]
-    let color: Color
+    let section: String
+    var capacity = Monitor.historyLength
+    @Environment(\.palette) private var palette
 
     var body: some View {
         GeometryReader { geo in
-            let step = geo.size.width / Double(Monitor.historyLength - 1)
-            Path { p in
-                for (i, v) in values.enumerated() {
-                    let pt = CGPoint(
-                        x: geo.size.width - Double(values.count - 1 - i) * step,
-                        y: geo.size.height * (1 - min(max(v, 0), 1)))
-                    if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-                }
+            let step = geo.size.width / Double(max(capacity - 1, 1))
+            let points = values.suffix(capacity).enumerated().map { i, v in
+                CGPoint(
+                    x: geo.size.width - Double(min(values.count, capacity) - 1 - i) * step,
+                    y: geo.size.height * (1 - min(max(v, 0), 1)))
             }
-            .stroke(color, lineWidth: 1.5)
+            let color = palette.section(section)
+            ZStack {
+                Path { p in
+                    guard let first = points.first, let last = points.last else { return }
+                    p.move(to: CGPoint(x: first.x, y: geo.size.height))
+                    for point in points { p.addLine(to: point) }
+                    p.addLine(to: CGPoint(x: last.x, y: geo.size.height))
+                }
+                .fill(color.opacity(palette.style.fillOpacity))
+                Path { p in
+                    guard let first = points.first else { return }
+                    p.move(to: first)
+                    for point in points.dropFirst() { p.addLine(to: point) }
+                }
+                .stroke(
+                    color,
+                    style: StrokeStyle(lineWidth: palette.style.lineWidth, lineJoin: .round, dash: palette.dash(section))
+                )
+                .shadow(color: color, radius: palette.style.glow)
+            }
         }
-        .background(color.opacity(0.1), in: .rect(cornerRadius: 3))
     }
 }
 
-/// The spec's Episodes, newest first, as Windows shows them on its Overview (spec rules/episodes.md).
-private struct RecentEvents: View {
-    let episodes: [Episode]
-    let tokens: Tokens
+struct VerdictBanner: View {
+    let findings: [Finding]
+    @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Recent events").font(.caption).foregroundStyle(.secondary)
-            ForEach(Array(episodes.enumerated()), id: \.offset) { _, e in
-                HStack(alignment: .firstTextBaseline) {
-                    Circle().fill(tokens.ui(e.severity.token)).frame(width: 7, height: 7)
-                    Text(e.headline).lineLimit(1)
-                    Spacer()
-                    Text(e.open ? "since \(time(e.start))" : "\(time(e.start))–\(time(e.end))")
-                        .monospacedDigit().foregroundStyle(.secondary)
-                }
-                .font(.caption)
+            if findings.isEmpty {
+                Label("Diagnostics are off", systemImage: "pause.circle").foregroundStyle(palette.textWeak)
             }
+            ForEach(Array(findings.enumerated()), id: \.offset) { i, f in
+                Label(f.headline, systemImage: f.severity == .ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(palette.severity(f.severity))
+                    .font(i == 0 ? .headline : .subheadline)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            (findings.first.map { palette.severity($0.severity) } ?? palette.textWeak).opacity(0.12),
+            in: .rect(cornerRadius: palette.style.cornerRadius))
+    }
+}
+
+/// Offered, never installed unasked (docs/adr/0005).
+private struct UpdateOffer: View {
+    let version: String
+    let install: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack {
+            Label("blinkengraphs \(version) is available", systemImage: "arrow.down.circle.fill")
+            Spacer()
+            Button("Update and Relaunch…", action: install).buttonStyle(.borderedProminent).tint(palette.accent)
+        }
+        .font(.callout)
+        .padding(10)
+        .background(palette.accent.opacity(0.15), in: .rect(cornerRadius: palette.style.cornerRadius))
+    }
+}
+
+private struct Footer: View {
+    let monitor: Monitor
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack {
+            Text(monitor.followedAdapter.map { "Following \($0)" } ?? "No network")
+            Spacer()
+            Text("blinkengraphs \(AppVersion.display)")
+            Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.link)
+        }
+        .font(.caption)
+        .foregroundStyle(palette.textWeak)
+    }
+}
+
+// MARK: - Formatting
+
+enum Format {
+    static func percent(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))%" } ?? "–" }
+    static func bytes(_ v: Double?) -> String {
+        guard let v else { return "–" }
+        return Int64(v).formatted(.byteCount(style: .memory))
+    }
+    static func rate(_ bps: Double?) -> String {
+        guard let b = bps else { return "–" }
+        return Int64(b).formatted(.byteCount(style: .decimal)) + "/s"
+    }
+    static func ms(_ v: Double) -> String { "\(Int(v.rounded())) ms" }
+}
+
+extension Monitor {
+    /// A Section's reading as its tile and card headline show it.
+    func readout(_ section: Section) -> String {
+        guard let r = reading else { return "–" }
+        switch section {
+        case .cpu: return Format.percent(r.cpu.busy)
+        case .memory:
+            let used = Format.percent(r.memoryUsed.map { $0 * 100 })
+            return r.memory.pressure.map { "\(used) · \($0.rawValue)" } ?? used
+        case .disk:
+            guard let worst = (r.disk.disks ?? []).max(by: { $0.busy < $1.busy }) else { return "–" }
+            return "\(Format.percent(worst.busy)) · \(Format.ms(worst.responseMs))"
+        case .network: return "↓\(Format.rate(r.net.down)) ↑\(Format.rate(r.net.up))"
         }
     }
 
-    private func time(_ unix: Int) -> String {
-        Date(timeIntervalSince1970: Double(unix)).formatted(date: .omitted, time: .shortened)
-    }
+    /// A Section's newest 0–1 value, for its warning color.
+    func share(_ section: Section) -> Double { history[section]?.last ?? 0 }
 }

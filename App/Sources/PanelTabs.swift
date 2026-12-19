@@ -1,0 +1,415 @@
+import BlinkengraphsCore
+import MacMetrics
+import ServiceManagement
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - Overview
+
+/// The Verdict's evidence: one tile per Section, the busiest processes while something is loaded,
+/// Recent events and the connection (win ADR 0046). Each block opens the tab behind it.
+struct OverviewTab: View {
+    let monitor: Monitor
+    let open: (PanelTab) -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(Monitor.Section.allCases) { s in
+                    Button {
+                        open(s == .network ? .network : .system)
+                    } label: {
+                        tile(s)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if loaded, !monitor.processes.isEmpty {
+                Button {
+                    open(.system)
+                } label: {
+                    BusiestProcesses(rows: monitor.processes)
+                }.buttonStyle(.plain)
+            }
+            if !monitor.episodes.list.isEmpty {
+                Card { RecentEvents(episodes: monitor.episodes.newest(5)) }
+            }
+            Button {
+                open(.network)
+            } label: {
+                ConnectionCard(monitor: monitor)
+            }.buttonStyle(.plain)
+        }
+    }
+
+    /// CPU, memory or disk past the Meter's warning level.
+    private var loaded: Bool {
+        [.cpu, .memory, .disk].contains { monitor.share($0) >= palette.meterWarn }
+    }
+
+    private func tile(_ s: Monitor.Section) -> some View {
+        Card {
+            Text(s.rawValue).font(.caption.weight(.semibold)).foregroundStyle(palette.section(s.name))
+            Text(s == .network ? Format.rate((monitor.reading?.net.down ?? 0) + (monitor.reading?.net.up ?? 0)) : headline(s))
+                .font(.callout.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(s == .network ? palette.text : palette.level(s.name, monitor.share(s)))
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Sparkline(values: monitor.history[s] ?? [], section: s.name, capacity: 30).frame(height: 22)
+        }
+    }
+
+    private func headline(_ s: Monitor.Section) -> String {
+        switch s {
+        case .cpu: Format.percent(monitor.reading?.cpu.busy)
+        case .memory: Format.percent(monitor.reading?.memoryUsed.map { $0 * 100 })
+        case .disk: Format.percent((monitor.reading?.disk.disks ?? []).map(\.busy).max())
+        case .network: ""
+        }
+    }
+}
+
+private struct BusiestProcesses: View {
+    let rows: [ProcessRow]
+
+    var body: some View {
+        let impact = ProcessRow.impact(in: rows)
+        Card {
+            CardHeader(title: "Busiest processes")
+            ForEach(rows.sorted { impact($0) > impact($1) }.prefix(3)) { r in
+                HStack {
+                    ImpactBar(score: impact(r))
+                    Text(r.name).lineLimit(1)
+                    Spacer()
+                    Text("\(Format.percent(r.cpu))  \(Format.bytes(Double(r.memoryBytes)))")
+                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .font(.callout)
+            }
+        }
+    }
+}
+
+/// The spec's Episodes, newest first (spec rules/episodes.md).
+struct RecentEvents: View {
+    let episodes: [Episode]
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        CardHeader(title: "Recent events")
+        ForEach(Array(episodes.enumerated()), id: \.offset) { _, e in
+            HStack(alignment: .firstTextBaseline) {
+                Circle().fill(palette.severity(e.severity)).frame(width: 7, height: 7)
+                Text(e.headline).lineLimit(1)
+                Spacer()
+                Text(e.open ? "since \(time(e.start))" : "\(time(e.start))–\(time(e.end))")
+                    .monospacedDigit().foregroundStyle(palette.textWeak)
+            }
+            .font(.caption)
+        }
+    }
+
+    private func time(_ unix: Int) -> String {
+        Date(timeIntervalSince1970: Double(unix)).formatted(date: .omitted, time: .shortened)
+    }
+}
+
+private struct ConnectionCard: View {
+    let monitor: Monitor
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Card {
+            CardHeader(
+                title: ["Connection", monitor.followedKind, monitor.followedAdapter].compactMap { $0 }.joined(separator: " · "),
+                color: palette.section("network"))
+            if monitor.addresses.isEmpty {
+                Text("No address").font(.caption).foregroundStyle(palette.textWeak)
+            }
+            ForEach(monitor.addresses, id: \.self) { a in
+                HStack {
+                    Text("Local").foregroundStyle(palette.textWeak)
+                    Text(a).textSelection(.enabled)
+                }
+                .font(.caption)
+            }
+        }
+    }
+}
+
+// MARK: - System
+
+/// CPU, memory and disk in full, then every process this user can see (win ADR 0003, 0042).
+struct SystemTab: View {
+    let monitor: Monitor
+    @AppStorage(AppSettings.Key.processSort) private var sort = ProcessSort.impact
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let d = monitor.reading?.detail
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Card {
+                    header(.cpu)
+                    Sparkline(values: monitor.history[.cpu] ?? [], section: "cpu").frame(height: 44)
+                    Cores(busy: d?.cores ?? [])
+                }
+                Card {
+                    header(.memory)
+                    Sparkline(values: monitor.history[.memory] ?? [], section: "memory").frame(height: 44)
+                    detail("Compressed", Format.bytes(d?.compressedBytes.map(Double.init)))
+                    detail("Swap used", Format.bytes(d?.swapUsedBytes.map(Double.init)))
+                    detail("Paging in", Format.rate(monitor.reading?.memory.pageIns))
+                }
+            }
+            Card {
+                header(.disk)
+                Sparkline(values: monitor.history[.disk] ?? [], section: "disk").frame(height: 36)
+                HStack {
+                    detail("Read", Format.rate(d?.diskRead))
+                    detail("Write", Format.rate(d?.diskWrite))
+                }
+            }
+            Card { ProcessTable(rows: monitor.processes, sort: $sort) }
+        }
+    }
+
+    private func header(_ s: Monitor.Section) -> some View {
+        CardHeader(title: s.rawValue, color: palette.section(s.name), value: monitor.readout(s))
+    }
+
+    private func detail(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label).foregroundStyle(palette.textWeak)
+            Spacer()
+            Text(value).monospacedDigit()
+        }
+        .font(.caption)
+    }
+}
+
+private struct Cores: View {
+    let busy: [Double]
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Cores").font(.caption2).foregroundStyle(palette.textWeak)
+            HStack(spacing: 2) {
+                ForEach(Array(busy.enumerated()), id: \.offset) { i, v in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(palette.level("cpu", v / 100).opacity(0.25 + 0.75 * v / 100))
+                        .frame(height: 10)
+                        .help("Core \(i): \(Format.percent(v))")
+                }
+            }
+        }
+    }
+}
+
+enum ProcessSort: String, CaseIterable {
+    case impact = "Impact"
+    case name = "Name"
+    case cpu = "CPU"
+    case memory = "Memory"
+    case disk = "Disk"
+}
+
+private struct ProcessTable: View {
+    let rows: [ProcessRow]
+    @Binding var sort: ProcessSort
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let impact = ProcessRow.impact(in: rows)
+        HStack {
+            CardHeader(title: "Processes")
+            Picker("Sort by", selection: $sort) {
+                ForEach(ProcessSort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+        if rows.isEmpty {
+            Text("Reading processes…").font(.caption).foregroundStyle(palette.textWeak)
+        }
+        Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 3) {
+            GridRow {
+                Text("").gridColumnAlignment(.leading)
+                Text("Name").gridColumnAlignment(.leading)
+                Text("CPU")
+                Text("Memory")
+                Text("Disk")
+            }
+            .font(.caption2).foregroundStyle(palette.textWeak)
+            ForEach(sorted(impact).prefix(12)) { r in
+                GridRow {
+                    ImpactBar(score: impact(r))
+                    Text(r.name).lineLimit(1).frame(maxWidth: 170, alignment: .leading)
+                    Text(Format.percent(r.cpu))
+                    Text(Format.bytes(Double(r.memoryBytes)))
+                    Text(r.diskBps > 0 ? Format.rate(r.diskBps) : "–")
+                }
+                .font(.caption).monospacedDigit()
+            }
+        }
+    }
+
+    private func sorted(_ impact: (ProcessRow) -> Double) -> [ProcessRow] {
+        switch sort {
+        case .impact: rows.sorted { impact($0) > impact($1) }
+        case .name: rows.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        case .cpu: rows.sorted { $0.cpu > $1.cpu }
+        case .memory: rows.sorted { $0.memoryBytes > $1.memoryBytes }
+        case .disk: rows.sorted { $0.diskBps > $1.diskBps }
+        }
+    }
+}
+
+private struct ImpactBar: View {
+    let score: Double
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(palette.cardEdge)
+            Capsule().fill(palette.level("cpu", score)).frame(width: 24 * min(max(score, 0), 1))
+        }
+        .frame(width: 24, height: 5)
+    }
+}
+
+// MARK: - Network
+
+/// Throughput per adapter and the connection. Probes, the Hop Trace and the Public Address join
+/// it with the kit's shared network code.
+struct NetworkTab: View {
+    let monitor: Monitor
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Card {
+                CardHeader(title: "Network", color: palette.section("network"), value: monitor.readout(.network))
+                Sparkline(values: monitor.history[.network] ?? [], section: "network").frame(height: 44)
+                let rates = (monitor.reading?.detail.interfaces ?? [:]).sorted { $0.key < $1.key }
+                ForEach(rates, id: \.key) { name, rate in
+                    HStack {
+                        Text(name).foregroundStyle(name == monitor.followedAdapter ? palette.text : palette.textWeak)
+                        Spacer()
+                        Text("↓\(Format.rate(rate.down)) ↑\(Format.rate(rate.up))").monospacedDigit()
+                    }
+                    .font(.caption)
+                }
+            }
+            ConnectionCard(monitor: monitor)
+            Text("Latency Probes, the Hop Trace and the Public Address are coming to this tab.")
+                .font(.caption).foregroundStyle(palette.textWeak)
+        }
+    }
+}
+
+// MARK: - Settings
+
+struct SettingsTab: View {
+    @Bindable var updates: Updates
+    @AppStorage(AppSettings.Key.appearance) private var appearance = SpecResources.defaults.appearance
+    @AppStorage(AppSettings.Key.themeLight) private var light = SpecResources.defaults.theme.light
+    @AppStorage(AppSettings.Key.themeDark) private var dark = SpecResources.defaults.theme.dark
+    @State private var startAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var refusal: String?
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let store = ThemeStore.shared
+        VStack(alignment: .leading, spacing: 8) {
+            Card {
+                CardHeader(title: "Look")
+                row("Appearance") {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(Appearance.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                }
+                theme("Light Theme", $light, .light)
+                theme("Dark Theme", $dark, .dark)
+                ForEach(store.added, id: \.self) { id in
+                    row(store.catalog.theme(id).name) {
+                        Button("Remove") { store.remove(id) }.buttonStyle(.link)
+                    }
+                }
+                Button("Add Theme…", action: addTheme).buttonStyle(.link)
+                if let refusal { Text(refusal).font(.caption).foregroundStyle(palette.severity(.warn)) }
+            }
+            Card {
+                CardHeader(title: "Startup")
+                Toggle("Start at login", isOn: Binding(get: { startAtLogin }, set: { setStartAtLogin($0) }))
+            }
+            Card {
+                CardHeader(title: "Updates")
+                if updates.managed {
+                    Text("Turned off by your organization's policy").foregroundStyle(palette.textWeak)
+                } else if !updates.enabled {
+                    Text("This build doesn't update itself").foregroundStyle(palette.textWeak)
+                } else {
+                    Toggle("Check for updates automatically", isOn: $updates.automaticallyChecks)
+                    Toggle("Include prereleases", isOn: $updates.includePrereleases)
+                    Button("Check for Updates…") { updates.check() }.disabled(!updates.canCheck)
+                }
+            }
+            .font(.callout)
+            Text("blinkengraphs \(AppVersion.display) · spec \(SpecResources.specVersion)")
+                .font(.caption).foregroundStyle(palette.textWeak)
+        }
+        .font(.callout)
+    }
+
+    private func row<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            content()
+        }
+    }
+
+    /// A Theme choice with its colors beside it, as the Windows pane shows them.
+    private func theme(_ title: String, _ choice: Binding<String>, _ set: Theme.ColorSet) -> some View {
+        let catalog = ThemeStore.shared.catalog
+        let chosen = catalog.theme(choice.wrappedValue)
+        return row(title) {
+            Swatches(palette: Palette(tokens: chosen.colors(set), style: chosen.style))
+            Picker(title, selection: choice) {
+                ForEach(catalog.offered(set)) { Text($0.name).tag($0.id) }
+            }
+            .labelsHidden().fixedSize()
+        }
+    }
+
+    private func addTheme() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try ThemeStore.shared.add(Data(contentsOf: url))
+            refusal = nil
+        } catch Theme.Refusal.shippedID(let id) {
+            refusal = "A built-in Theme is already called \(id)."
+        } catch Theme.Refusal.noColors {
+            refusal = "The file has neither a dark nor a light color set."
+        } catch {
+            refusal = "Not a blinkengraphs Theme file, or a format this version doesn't know."
+        }
+    }
+
+    // SMAppService registers the app itself as a login item; macOS lists it in System Settings ›
+    // General › Login Items, where the user can also turn it off.
+    private func setStartAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            refusal = "Couldn't change Start at login: \(error.localizedDescription)"
+        }
+        startAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}

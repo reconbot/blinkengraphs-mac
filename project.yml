@@ -38,6 +38,10 @@ targets:
         buildPhase: resources
       - path: spec/tokens/blinkengraphs.light.tokens.json
         buildPhase: resources
+      # The shipped Themes, as the folder `themes` (spec tokens/README.md, "Themes").
+      - path: spec/tokens/themes
+        type: folder
+        buildPhase: resources
       - path: spec/.release-please-manifest.json
         buildPhase: resources
     dependencies:

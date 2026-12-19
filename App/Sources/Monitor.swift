@@ -14,10 +14,13 @@ final class Monitor {
         case disk = "Disk"
         case network = "Network"
         var id: Self { self }
-        var token: String { "color.section.\(rawValue.lowercased())" }
+        /// The spec's Section name, as tokens and Themes spell it.
+        var name: String { rawValue.lowercased() }
+        var token: String { "color.section.\(name)" }
     }
 
-    static let historyLength = 30
+    /// Two minutes at the default interval: the Panel's graphs; the Meters show the newest 11.
+    static let historyLength = 120
 
     private(set) var reading: Reading?
     /// The settled Verdict (spec rules/verdict.md, "Settling").
@@ -27,8 +30,23 @@ final class Monitor {
     /// 0–1 per Section, oldest first, at most `historyLength`.
     private(set) var history: [Section: [Double]] = [:]
     private(set) var followedAdapter: String?
+    /// The Followed Adapter's kind, as NWPath names it: Wi-Fi, Ethernet, Cellular.
+    private(set) var followedKind: String?
+    private(set) var addresses: [String] = []
+    /// The Process Snapshot, read only while the Panel is open (win ADR 0003).
+    private(set) var processes: [ProcessRow] = []
+    var panelOpen = false {
+        didSet {
+            if !panelOpen {
+                processes = []
+                lastProcesses = nil
+            }
+        }
+    }
 
     private let counters = SystemCounters()
+    private let snapshot = ProcessSnapshot()
+    @ObservationIgnored private var lastProcesses: (at: Double, rows: [ProcessCounters])?
     @ObservationIgnored private var last: Counters?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var settler = Settler()
@@ -42,8 +60,13 @@ final class Monitor {
     func start() {
         // The Followed Adapter is the one carrying the default route; the OS lists it first.
         path.pathUpdateHandler = { [weak self] update in
-            let name = update.availableInterfaces.first?.name
-            Task { @MainActor in self?.followedAdapter = name }
+            let first = update.availableInterfaces.first
+            let kind = first.map { Self.kind($0.type) }
+            Task { @MainActor in
+                self?.followedAdapter = first?.name
+                self?.followedKind = kind
+                self?.addresses = first.map { InterfaceAddresses.read($0.name) } ?? []
+            }
         }
         path.start(queue: .main)
         last = counters.read()
@@ -62,6 +85,7 @@ final class Monitor {
         last = now
         let r = Rates.reading(from: previous, to: now, followed: followedAdapter)
         reading = r
+        if panelOpen { readProcesses(cores: max(r.detail.cores.count, 1)) }
         peakDown = max(peakDown, r.net.down ?? 0)
         peakUp = max(peakUp, r.net.up ?? 0)
         push(.cpu, (r.cpu.busy ?? 0) / 100)
@@ -80,6 +104,25 @@ final class Monitor {
         let elapsed = (ContinuousClock.now - started) / .seconds(1)
         findings = settler.settle(at: elapsed, findings: raw, timing: SpecResources.defaults.verdict)
         episodes.observe(at: Int(Date().timeIntervalSince1970), shown: findings)
+    }
+
+    private func readProcesses(cores: Int) {
+        let at = ProcessInfo.processInfo.systemUptime
+        let rows = snapshot.read()
+        if let last = lastProcesses {
+            processes = ProcessRates.rows(from: last.rows, to: rows, dt: at - last.at, cores: cores)
+        }
+        lastProcesses = (at, rows)
+    }
+
+    private nonisolated static func kind(_ type: NWInterface.InterfaceType) -> String {
+        switch type {
+        case .wifi: "Wi-Fi"
+        case .wiredEthernet: "Ethernet"
+        case .cellular: "Cellular"
+        case .loopback: "Loopback"
+        default: "Other"
+        }
     }
 
     private func push(_ section: Section, _ value: Double) {
