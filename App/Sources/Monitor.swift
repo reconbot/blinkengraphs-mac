@@ -76,7 +76,7 @@ final class Monitor {
     @ObservationIgnored private var lastProcesses: (at: Double, rows: [ProcessCounters])?
     @ObservationIgnored private var last: Counters?
     @ObservationIgnored private var timer: Timer?
-    private let path = NWPathMonitor()
+    private let pathMonitor = NWPathMonitor()
     /// The busiest network rates seen: the Network Meter's full height and the Verdict's upload_peak_bps.
     @ObservationIgnored private var peakDown = 0.0
     @ObservationIgnored private var peakUp = 0.0
@@ -93,11 +93,11 @@ final class Monitor {
         // The first start loads History; a launch at sign-in is a wake (spec rules/history.md).
         resume(Self.launchedAtLogin ? .wake : .other)
         // The Followed Adapter is the one carrying the default route; the OS lists it first.
-        path.pathUpdateHandler = { [weak self] update in
+        pathMonitor.pathUpdateHandler = { [weak self] update in
             let state = PathState(update)
             Task { @MainActor in self?.apply(state) }
         }
-        path.start(queue: .main)
+        pathMonitor.start(queue: .main)
         observePauses()
         let interval = Double(defaults.diagnostics.intervalMs) / 1000
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in

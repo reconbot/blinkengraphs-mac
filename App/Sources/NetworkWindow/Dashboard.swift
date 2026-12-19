@@ -70,7 +70,7 @@ extension ProbeLayout.Entry {
     }
 }
 
-extension Link {
+extension BlinkengraphsCore.Link {
     /// What a person calls this Link, from its interface: on a Mac en0 is Wi-Fi on a laptop and
     /// Ethernet on a desktop, so the Network View says the interface's kind as NWPath named it
     /// where it can (`PathState.kind`).
@@ -89,6 +89,19 @@ extension Link {
         case "Wi-Fi": "color.section.network"
         case "VPN": "color.section.memory"
         default: "color.section.cpu"
+        }
+    }
+}
+
+extension Aggregate {
+    /// The readout's name for the statistic, as the iOS settings name it.
+    var label: String {
+        switch self {
+        case .p50: "p50"
+        case .p95: "p95"
+        case .p99: "p99"
+        case .avg: "avg"
+        case .max: "max"
         }
     }
 }

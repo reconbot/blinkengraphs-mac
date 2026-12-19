@@ -142,7 +142,7 @@ extension AppSettings.Key {
 /// Low Data or link-quality rating for a desktop path, so those chips don't show.
 extension PathState {
     var satisfied: Bool { route.satisfied }
-    var link: Link { route.link }
+    var link: BlinkengraphsCore.Link { route.link }
     var gateway: String? { route.gateway }
     var ipv4: Bool { route.ipv4 }
     var ipv6: Bool { route.ipv6 }
