@@ -44,13 +44,14 @@ final class Updates: NSObject {
 
     @ObservationIgnored private var controller: SPUStandardUpdaterController?
 
-    override init() {
+    /// `offline` never starts the updater: for screenshots.
+    init(offline: Bool = false) {
         let defaults = UserDefaults.standard
         managed = defaults.objectIsForced(forKey: Self.policyKey) && defaults.bool(forKey: Self.policyKey)
         super.init()
         // A build without the key (a local one, or before the key existed) can't verify an update.
         let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
-        guard !managed, !key.isEmpty else { return }
+        guard !managed, !offline, !key.isEmpty else { return }
         controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
     }
 

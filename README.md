@@ -4,6 +4,14 @@ Menu-bar CPU, memory, disk, network and latency graphs for macOS, with a plain-l
 
 **Status:** early. The menu bar shows CPU, memory, disk and network Meters, and the Panel gives the Verdict on local load. Latency Probes, the Hop Trace and the Process Snapshot come next. Needs macOS 26 or later. The [Windows](https://github.com/reconbot/blinkengraphs-win) and [iOS](https://github.com/reconbot/blinkengraphs-ios) versions ship today.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-overview.png" width="300" alt="The Panel's Overview while the CPU is pinned">
+  &nbsp;
+  <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-system.png" width="300" alt="The Panel's System tab with per-core CPU and the busiest processes">
+</p>
+
+Screenshots are rendered by CI from the spec's fixture data on every push to `main` ([ADR 0010](docs/adr/0010-ci-screenshots.md)).
+
 ## Install
 
 Download `blinkengraphs-<version>-mac.zip` from [Releases](https://github.com/reconbot/blinkengraphs-mac/releases): one app for Apple silicon and Intel. It is ad-hoc signed, not notarized ([ADR 0002](docs/adr/0002-ad-hoc-signed-outside-the-app-store.md)). Unzip it into Applications, then allow it once: System Settings › Privacy & Security › Open Anyway, or `xattr -dr com.apple.quarantine /Applications/Blinkengraphs.app`.

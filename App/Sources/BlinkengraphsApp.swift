@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var control: ControlServer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let shots = ScreenshotRun.requested { ScreenshotRun.run(scenarios: shots.scenarios, out: shots.out) }
         let updates = Updates()
         self.updates = updates
         statusBar = StatusBar(monitor: monitor, updates: updates)

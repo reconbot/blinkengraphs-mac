@@ -1,0 +1,88 @@
+name: screenshots
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to a pull request supersedes its last render. Each commit on main keeps its
+# own: the release notes show the commit a release is built from, and release-please's release
+# commit, pushed right after it, would otherwise cancel that render.
+concurrency:
+  group: screenshots-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  render:
+    # A release-please release commit changes only the version and changelog of code that
+    # passed on its own merge; the release workflow builds it again (docs/adr/0005).
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+      - run: brew install xcodegen && xcodegen generate
+      - run: >
+          xcodebuild build -project Blinkengraphs.xcodeproj -scheme Blinkengraphs
+          -configuration Release -destination 'generic/platform=macOS' -derivedDataPath DerivedData
+          ONLY_ACTIVE_ARCH=YES
+      # The app renders the spec's fixture scenarios and exits (docs/adr/0010).
+      - run: >
+          DerivedData/Build/Products/Release/Blinkengraphs.app/Contents/MacOS/Blinkengraphs
+          --screenshots "$PWD/spec/fixtures/scenarios" "$PWD/out"
+        timeout-minutes: 5
+      - run: ls out/*.png
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: screenshots
+          path: out/
+
+  publish:
+    needs: render
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: screenshots
+          path: out
+      - name: Push to ci-screenshots branch
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q pub && cd pub
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          # Runs for a PR and for main can push at once; on a rejected push, redo the commit on the new tip.
+          for attempt in 1 2 3 4 5; do
+            git fetch -q --depth 1 origin ci-screenshots && git checkout -q --detach -f FETCH_HEAD || git checkout -q --orphan ci-screenshots
+            mkdir -p "$SHA" && cp ../out/*.png "$SHA/"
+            git add "$SHA"
+            if [ "${{ github.event_name }}" = push ]; then
+              rm -rf main && mkdir main && cp ../out/*.png main/ && git add -A main
+            fi
+            git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "screenshots $SHA"
+            git push -q origin HEAD:ci-screenshots && break
+            [ "$attempt" = 5 ] && exit 1
+            sleep $((attempt * 3))
+          done
+          prefix="https://raw.githubusercontent.com/${{ github.repository }}/ci-screenshots/$SHA/"
+          sed "s#](\([^)]*\.png\))#](${prefix}\1)#g" ../out/index.md > ../index.md
+          { echo "## Screenshots"; cat ../index.md; } >> "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name == 'pull_request'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const marker = '<!-- blinkengraphs-screenshots -->';
+            const body = `${marker}\n## Screenshots (${context.payload.pull_request.head.sha.slice(0, 7)})\n\n` +
+              require('fs').readFileSync('index.md', 'utf8');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.body.startsWith(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

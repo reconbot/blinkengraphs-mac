@@ -16,8 +16,14 @@ enum PanelTab: String, CaseIterable, Identifiable {
 struct PanelView: View {
     let monitor: Monitor
     let updates: Updates
-    @State private var tab = PanelTab.overview
+    @State private var tab: PanelTab
     @Environment(\.palette) private var palette
+
+    init(monitor: Monitor, updates: Updates, tab: PanelTab = .overview) {
+        self.monitor = monitor
+        self.updates = updates
+        _tab = State(initialValue: tab)
+    }
 
     static let width = 440.0
 

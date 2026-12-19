@@ -1,0 +1,88 @@
+import AppKit
+import BlinkengraphsCore
+import MacMetrics
+import SwiftUI
+
+/// A spec fixture scenario (spec fixtures/scenarios): normalized 0–1 series, one per second.
+struct Fixture: Decodable {
+    var name: String
+    var caption: String
+    var intervalS: Double
+    var cpu: [Double], memory: [Double], disk: [Double], down: [Double], up: [Double]
+
+    enum CodingKeys: String, CodingKey {
+        case name, caption, cpu, memory, disk, down, up
+        case intervalS = "interval_s"
+    }
+}
+
+/// `Blinkengraphs --screenshots <scenarios dir> <out dir>`: renders the Panel's tabs for every
+/// scenario in dark and light, writes PNGs and an index.md, and exits. CI runs it on every push
+/// (docs/adr/0010), as Windows and iOS render theirs.
+@MainActor
+enum ScreenshotRun {
+    static var requested: (scenarios: URL, out: URL)? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--screenshots"), i + 2 < args.count else { return nil }
+        return (URL(fileURLWithPath: args[i + 1]), URL(fileURLWithPath: args[i + 2]))
+    }
+
+    static func run(scenarios: URL, out: URL) {
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        // Ranged graphs show the fixture's two minutes.
+        UserDefaults.standard.set(GraphRange.oneMinute.rawValue, forKey: AppSettings.Key.range)
+        let files = ((try? FileManager.default.contentsOfDirectory(at: scenarios, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        var index = "| Scenario | Overview | System | Network |\n|---|---|---|---|\n"
+        for file in files {
+            guard let data = try? Data(contentsOf: file), let fixture = try? JSONDecoder().decode(Fixture.self, from: data)
+            else { continue }
+            let monitor = Monitor()
+            monitor.show(
+                fixture, processes: processes(fixture), name: "en0", kind: "Wi-Fi", addresses: ["192.168.1.24", "2001:db8::24"])
+            var cells: [String] = []
+            for tab in [PanelTab.overview, .system, .network] {
+                for appearance in [Appearance.dark, .light] {
+                    let name = "panel-\(fixture.name)-\(tab.rawValue.lowercased())\(appearance == .light ? "-light" : "").png"
+                    render(monitor: monitor, tab: tab, appearance: appearance, to: out.appendingPathComponent(name))
+                    if appearance == .dark { cells.append("![\(fixture.caption), \(tab.rawValue)](\(name))") }
+                }
+            }
+            index += "| \(fixture.caption) | " + cells.joined(separator: " | ") + " |\n"
+        }
+        try? index.write(to: out.appendingPathComponent("index.md"), atomically: true, encoding: .utf8)
+        exit(0)
+    }
+
+    /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
+    private static func render(monitor: Monitor, tab: PanelTab, appearance: Appearance, to url: URL) {
+        UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
+        let root = Themed { PanelView(monitor: monitor, updates: Updates(offline: true), tab: tab) }
+        let host = NSHostingView(rootView: root)
+        host.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
+        let size = host.fittingSize
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.appearance = host.appearance
+        window.contentView = host
+        host.frame = NSRect(origin: .zero, size: size)
+        host.layoutSubtreeIfNeeded()
+        // Two passes of the run loop let SwiftUI settle before capture.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    /// Processes that fit the scenario's load, since a fixture holds none.
+    private static func processes(_ f: Fixture) -> [ProcessRow] {
+        let cpu = (f.cpu.last ?? 0) * 100
+        return [
+            ProcessRow(pid: 501, name: "swift-frontend", cpu: cpu * 0.7, memoryBytes: 1_900_000_000, diskBps: 2_400_000),
+            ProcessRow(pid: 502, name: "Safari", cpu: 4, memoryBytes: 1_200_000_000, diskBps: 40_000),
+            ProcessRow(pid: 503, name: "WindowServer", cpu: 3, memoryBytes: 420_000_000, diskBps: 0),
+            ProcessRow(pid: 504, name: "Mail", cpu: 0.5, memoryBytes: 310_000_000, diskBps: 12_000),
+            ProcessRow(pid: 505, name: "Dropbox", cpu: 1, memoryBytes: 280_000_000, diskBps: (f.disk.last ?? 0) * 30_000_000),
+        ]
+    }
+}
