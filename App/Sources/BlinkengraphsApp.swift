@@ -20,4 +20,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar = StatusBar(monitor: monitor, updates: updates)
         monitor.start()
     }
+
+    // History reaches disk before the app exits.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Task {
+            await monitor.stop()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 }
