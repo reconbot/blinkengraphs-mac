@@ -28,6 +28,7 @@ targets:
     platform: macOS
     sources:
       - App/Sources
+      - Shared
       # Bundled from the pinned spec so defaults and colors match every platform.
       - path: spec/defaults.json
         buildPhase: resources
@@ -49,6 +50,15 @@ targets:
         product: BlinkengraphsCore
       - package: MacMetrics
       - package: Sparkle
+      # The command line ships inside the app, beside nothing it could collide with: a
+      # case-insensitive volume would take Contents/MacOS/blinkengraphs for the app's own
+      # executable (docs/adr/0009).
+      - target: blinkengraphs-cli
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     info:
       path: App/Info.plist
       properties:
@@ -71,6 +81,20 @@ targets:
         # No App Sandbox: it hides other processes and system counters (docs/adr/0002).
         ENABLE_APP_SANDBOX: NO
         # Notarization needs the hardened runtime; turn it on with signing (docs/adr/0002).
+        ENABLE_HARDENED_RUNTIME: NO
+  blinkengraphs-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - CLI/Sources
+      - Shared
+    dependencies:
+      - package: BlinkengraphsKit
+        product: BlinkengraphsCore
+    settings:
+      base:
+        PRODUCT_NAME: blinkengraphs
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).blinkengraphs.cli
         ENABLE_HARDENED_RUNTIME: NO
 schemes:
   Blinkengraphs:

@@ -370,6 +370,9 @@ struct SettingsTab: View {
             Card {
                 CardHeader(title: "Startup")
                 Toggle("Start at login", isOn: Binding(get: { startAtLogin }, set: { setStartAtLogin($0) }))
+                Button("Install Command Line Tool…") { installCommandLine() }.buttonStyle(.link)
+                Text("Puts `blinkengraphs` and `blinken` in /usr/local/bin.")
+                    .font(.caption).foregroundStyle(palette.textWeak)
             }
             Card {
                 CardHeader(title: "Updates")
@@ -425,6 +428,23 @@ struct SettingsTab: View {
             refusal = "The file has neither a dark nor a light color set."
         } catch {
             refusal = "Not a blinkengraphs Theme file, or a format this version doesn't know."
+        }
+    }
+
+    /// Links the command line inside this app into /usr/local/bin, asking for an administrator's
+    /// password through macOS's own prompt, since that folder belongs to root.
+    private func installCommandLine() {
+        let tool = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/blinkengraphs").path
+        let quoted = "'" + tool.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        let shell =
+            "mkdir -p /usr/local/bin && ln -sf \(quoted) /usr/local/bin/blinkengraphs && ln -sf \(quoted) /usr/local/bin/blinken"
+        let script =
+            "do shell script \"\(shell.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
+        var error: NSDictionary?
+        NSApp.activate()
+        NSAppleScript(source: script)?.executeAndReturnError(&error)
+        if let error, (error[NSAppleScript.errorNumber] as? Int) != -128 {
+            refusal = "Couldn't install the command line: \(error[NSAppleScript.errorMessage] as? String ?? "unknown error")"
         }
     }
 

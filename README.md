@@ -14,6 +14,25 @@ Download `blinkengraphs-<version>-mac.zip` from [Releases](https://github.com/re
 
 The app checks for updates daily and offers one in the Panel; nothing installs until you click Update and Relaunch. The gear menu has Check for Updates…, the daily check, and Include Prereleases: every push to `main` publishes a prerelease, and the five newest are kept. Updates are verified with an EdDSA key ([ADR 0005](docs/adr/0005-releases-and-self-update.md)). An administrator can turn them off with a configuration profile ([ADR 0006](docs/adr/0006-managed-updates.md)).
 
+## Command line
+
+Settings › Install Command Line Tool… puts `blinkengraphs`, and the short `blinken`, in `/usr/local/bin` ([ADR 0009](docs/adr/0009-command-line.md)).
+
+| Command | Does |
+|---|---|
+| `blinkengraphs` | its version and help |
+| `blinkengraphs start` | start the app, unless it is already running |
+| `blinkengraphs restart` | quit the running app, whatever its version, and start this one |
+| `blinkengraphs status` | the Verdict and each Section's reading; `--json` for scripts, as the spec's Verdict record with the rest beside it |
+| `blinkengraphs watch` | `status` every second until Ctrl+C; `--every S`, `--json` (one object per line) |
+| `blinkengraphs export [PATH]` | stored History as the spec's Export Rows, CSV or JSON Lines (`--format csv\|jsonl`), filtered by `--since`/`--until` (`24h`, `7d` or a UTC date), `--series GLOB` and `--resolution 5m\|1h\|1d`; `-` writes to stdout |
+| `blinkengraphs series` | each stored series with its resolutions, first and last time and row count; `--json` |
+| `blinkengraphs get [KEY]` | settings, or the ones named; `--json` |
+| `blinkengraphs set --KEY=VALUE` | change settings, such as `--theme.dark=dracula`; `--reset=KEY` restores a default |
+| `blinkengraphs update` | ask the app to check for a newer release; `--check` only reports it |
+| `blinkengraphs version` | its version and the running app's |
+| `blinkengraphs quit` | save and close the app |
+
 ## Build
 
 ```sh
@@ -21,7 +40,7 @@ git submodule update --init
 brew install xcodegen && xcodegen generate
 open Blinkengraphs.xcodeproj
 swift test --package-path MacMetrics    # counter-to-Metric math
-swift format lint --strict -r App MacMetrics
+swift format lint --strict -r App CLI Shared MacMetrics
 scripts/kit-vectors.sh                  # the shared core against this app's spec pin
 ```
 
