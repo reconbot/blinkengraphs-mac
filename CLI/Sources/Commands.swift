@@ -1,4 +1,3 @@
-import AppKit
 import BlinkengraphsCore
 import Foundation
 
@@ -128,12 +127,10 @@ enum ExportCommand {
     static func run(_ args: inout Arguments) {
         let format = args.option("--format") ?? "csv"
         guard format == "csv" || format == "jsonl" else { CLI.fail("--format is csv or jsonl", code: 2) }
-        let since = args.option("--since").map { time($0) ?? CLI.fail("--since: 24h, 7d or a UTC date", code: 2) }
-        let until = args.option("--until").map { time($0) ?? CLI.fail("--until: 24h, 7d or a UTC date", code: 2) }
+        let since = args.option("--since").map { time($0, "--since") }
+        let until = args.option("--until").map { time($0, "--until") }
         let glob = args.option("--series")
-        let archive: String? = args.option("--resolution").map {
-            ["5m": "A1", "1h": "A2", "1d": "A3"][$0] ?? CLI.fail("--resolution is 5m, 1h or 1d", code: 2)
-        }
+        let archive = args.option("--resolution").map(resolution)
         let path = args.list.first ?? "-"
         let rows = rows(history()).filter { r in
             (archive == nil || r.archive == archive) && (since.map { r.start >= $0 } ?? true)
@@ -172,6 +169,20 @@ enum ExportCommand {
             } else {
                 print("\(parts[0])  \(parts[1])  \(resolutions.joined(separator: ","))  \(first) … \(last)  \(group.count) rows")
             }
+        }
+    }
+
+    private static func time(_ s: String, _ flag: String) -> Int {
+        guard let t = time(s) else { CLI.fail("\(flag): 24h, 7d or a UTC date", code: 2) }
+        return t
+    }
+
+    private static func resolution(_ s: String) -> String {
+        switch s {
+        case "5m": return "A1"
+        case "1h": return "A2"
+        case "1d": return "A3"
+        default: CLI.fail("--resolution is 5m, 1h or 1d", code: 2)
         }
     }
 
