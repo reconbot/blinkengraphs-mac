@@ -68,6 +68,8 @@ final class Monitor {
     private var shown: [Finding]?
     /// The last route reported, applied again when measuring resumes.
     @ObservationIgnored private var route: PathState?
+    /// The default route as last reported; up and unnamed before the first report.
+    var path: PathState { route ?? PathState() }
     @ObservationIgnored private var measuring = false
     private let counters = SystemCounters()
     private let snapshot = ProcessSnapshot()
