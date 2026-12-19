@@ -1,0 +1,25 @@
+# Changelog
+
+## [1.0.0](https://github.com/reconbot/blinkengraphs-mac/compare/v0.1.0...v1.0.0) (2026-12-19)
+
+
+### Features
+
+* a Latency Meter in the menu bar and a Latency tile on the Overview ([#18](https://github.com/reconbot/blinkengraphs-mac/issues/18)) ([60f417a](https://github.com/reconbot/blinkengraphs-mac/commit/60f417a6ae25284b629c37e98a1b4e7a1f964ab9))
+* fixture screenshots show the network Verdict, Probes and a Hop Trace ([#21](https://github.com/reconbot/blinkengraphs-mac/issues/21)) ([88a6bc1](https://github.com/reconbot/blinkengraphs-mac/commit/88a6bc1f504418d3400921eb20a53559f100b7e1))
+* follow spec 10.2.0 and kit 3.1.0, the versions iOS ships ([#10](https://github.com/reconbot/blinkengraphs-mac/issues/10)) ([d3be842](https://github.com/reconbot/blinkengraphs-mac/commit/d3be84213a52c9dbbd9fbaeab0d4daa58b8d1df3))
+* follow spec 13.2.0 and kit 4.1.0: the Verdict settles, and the Panel lists Recent events ([#12](https://github.com/reconbot/blinkengraphs-mac/issues/12)) ([ea2c1e0](https://github.com/reconbot/blinkengraphs-mac/commit/ea2c1e08f3dc147cfbbedfb83bcc065891f8026e))
+* History on disk with ranges from 1m to All, and Pauses for sleep and switching away ([#14](https://github.com/reconbot/blinkengraphs-mac/issues/14)) ([3b73733](https://github.com/reconbot/blinkengraphs-mac/commit/3b73733e74010dc229ecf57efe775f02527075c6))
+* menu-bar Meters for CPU, memory, disk and network, and the local Verdict ([#7](https://github.com/reconbot/blinkengraphs-mac/issues/7)) ([c556cf3](https://github.com/reconbot/blinkengraphs-mac/commit/c556cf375a4cac160fe0de559b1fedc3658421eb))
+* Panel tabs, System detail, the Process Snapshot, Themes and Settings, as on Windows ([#13](https://github.com/reconbot/blinkengraphs-mac/issues/13)) ([3f85b7b](https://github.com/reconbot/blinkengraphs-mac/commit/3f85b7b3b6084ee3407b0ecd3b842c8c81e542b5))
+* prerelease per push, universal release zips and Sparkle self-update ([#11](https://github.com/reconbot/blinkengraphs-mac/issues/11)) ([c9624e4](https://github.com/reconbot/blinkengraphs-mac/commit/c9624e4a46b482f8f7a10ff3b9f8ef7307c514be))
+* probe and linkcheck commands, as on Windows ([#22](https://github.com/reconbot/blinkengraphs-mac/issues/22)) ([4001a0e](https://github.com/reconbot/blinkengraphs-mac/commit/4001a0ee6b34ab49a40f9659931031d3b40d844c))
+* send the network Probes with the kit's ProbeEngine ([#17](https://github.com/reconbot/blinkengraphs-mac/issues/17)) ([ab5e367](https://github.com/reconbot/blinkengraphs-mac/commit/ab5e367d4d8f850589e5e295d3e4e07adb54313a))
+* status lists each Probe's latency and loss and the Public Address ([#20](https://github.com/reconbot/blinkengraphs-mac/issues/20)) ([736e18a](https://github.com/reconbot/blinkengraphs-mac/commit/736e18a36edd81f66939d6facd053ecfc634663c))
+* the blinkengraphs command line: status, watch, export, series, get, set, update, start, restart, quit ([#15](https://github.com/reconbot/blinkengraphs-mac/issues/15)) ([27c8cdf](https://github.com/reconbot/blinkengraphs-mac/commit/27c8cdf73e59620cf75d741b0c0b9319732c8bae))
+* the Network View in a window of its own ([#19](https://github.com/reconbot/blinkengraphs-mac/issues/19)) ([b300c62](https://github.com/reconbot/blinkengraphs-mac/commit/b300c62312a76a241bd3411d86aca982b5e80624))
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([2ca5ec2](https://github.com/reconbot/blinkengraphs-mac/commit/2ca5ec21f1cdb0a4d80a0468acdbda2e89dea09a))
