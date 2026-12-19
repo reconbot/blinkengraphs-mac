@@ -10,8 +10,7 @@
         }
       ],
       "draft": true,
-      "force-tag-creation": true,
-      "release-as": "1.0.0"
+      "force-tag-creation": true
     }
   }
 }
