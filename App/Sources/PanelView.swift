@@ -30,6 +30,10 @@ struct PanelView: View {
                     Text(readout(section)).monospacedDigit().frame(width: 110, alignment: .trailing)
                 }
             }
+            if !monitor.episodes.list.isEmpty {
+                Divider()
+                RecentEvents(episodes: monitor.episodes.newest(5), tokens: tokens)
+            }
             Divider()
             if let version = updates.available {
                 // Offered, never installed unasked (docs/adr/0005).
@@ -109,5 +113,31 @@ private struct Sparkline: View {
             .stroke(color, lineWidth: 1.5)
         }
         .background(color.opacity(0.1), in: .rect(cornerRadius: 3))
+    }
+}
+
+/// The spec's Episodes, newest first, as Windows shows them on its Overview (spec rules/episodes.md).
+private struct RecentEvents: View {
+    let episodes: [Episode]
+    let tokens: Tokens
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Recent events").font(.caption).foregroundStyle(.secondary)
+            ForEach(Array(episodes.enumerated()), id: \.offset) { _, e in
+                HStack(alignment: .firstTextBaseline) {
+                    Circle().fill(tokens.ui(e.severity.token)).frame(width: 7, height: 7)
+                    Text(e.headline).lineLimit(1)
+                    Spacer()
+                    Text(e.open ? "since \(time(e.start))" : "\(time(e.start))–\(time(e.end))")
+                        .monospacedDigit().foregroundStyle(.secondary)
+                }
+                .font(.caption)
+            }
+        }
+    }
+
+    private func time(_ unix: Int) -> String {
+        Date(timeIntervalSince1970: Double(unix)).formatted(date: .omitted, time: .shortened)
     }
 }
