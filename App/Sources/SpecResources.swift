@@ -5,9 +5,14 @@ enum SpecResources {
     static let defaults: Defaults = load("defaults") { shared in
         try Defaults.decode(shared, override: data("defaults.override"))
     }
-    static let tokens: Tokens = load("blinkengraphs.tokens", Tokens.decode)
-    /// The light appearance's colors at the same paths (spec tokens/README.md).
-    static let lightTokens: Tokens = load("blinkengraphs.light.tokens", Tokens.decode)
+    /// The blinkengraphs Theme: dark and light colors at the same paths (spec tokens/README.md).
+    static let theme: Theme = load("blinkengraphs.tokens") { dark in
+        try Theme.blinkengraphs(tokens: dark, light: data("blinkengraphs.light.tokens"))
+    }
+    /// The files of the spec's `tokens/themes/`, bundled as the folder `themes`.
+    static let shippedThemes: [Data] = (Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: "themes") ?? [])
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        .compactMap { try? Data(contentsOf: $0) }
     /// The pinned spec's release, from release-please's manifest.
     /// Soft-fails to "unknown": Xcode may skip dot-files when copying resources.
     static let specVersion: String =

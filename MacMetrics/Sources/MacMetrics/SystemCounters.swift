@@ -23,9 +23,12 @@ public struct SystemCounters: Sendable {
         return Counters(
             at: ProcessInfo.processInfo.systemUptime,
             cpu: cpuTicks(),
+            cores: coreTicks(),
             pageIns: vm.map { $0.pageins + $0.swapins },
             pageSize: pageSize,
             usedPages: vm.map { UInt64($0.internal_page_count) + UInt64($0.wire_count) + UInt64($0.compressor_page_count) },
+            compressedPages: vm.map { UInt64($0.compressor_page_count) },
+            swapUsedBytes: Self.swapUsed(),
             physicalBytes: physicalBytes,
             pressure: Self.sysctlInt32("kern.memorystatus_vm_pressure_level").flatMap(Rates.pressure(level:)),
             disks: Self.disks(),
@@ -45,6 +48,35 @@ public struct SystemCounters: Sendable {
         guard kr == KERN_SUCCESS else { return nil }
         let t = info.cpu_ticks  // CPU_STATE_USER, SYSTEM, IDLE, NICE
         return Counters.CPU(user: t.0, system: t.1, idle: t.2, nice: t.3)
+    }
+
+    // host_processor_info(PROCESSOR_CPU_LOAD_INFO): one tick array per logical CPU, in memory the
+    // caller must vm_deallocate.
+    private func coreTicks() -> [Counters.CPU] {
+        var count: natural_t = 0
+        var info: processor_info_array_t?
+        var infoCount: mach_msg_type_number_t = 0
+        guard host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &count, &info, &infoCount) == KERN_SUCCESS,
+            let info
+        else { return [] }
+        defer {
+            vm_deallocate(
+                mach_task_self_, vm_address_t(UInt(bitPattern: info)),
+                vm_size_t(Int(infoCount) * MemoryLayout<integer_t>.stride))
+        }
+        let states = Int(CPU_STATE_MAX)
+        return (0..<Int(count)).map { i in
+            func ticks(_ state: Int32) -> UInt32 { UInt32(bitPattern: info[i * states + Int(state)]) }
+            return Counters.CPU(
+                user: ticks(CPU_STATE_USER), system: ticks(CPU_STATE_SYSTEM), idle: ticks(CPU_STATE_IDLE),
+                nice: ticks(CPU_STATE_NICE))
+        }
+    }
+
+    private static func swapUsed() -> UInt64? {
+        var usage = xsw_usage()
+        var size = MemoryLayout<xsw_usage>.size
+        return sysctlbyname("vm.swapusage", &usage, &size, nil, 0) == 0 ? usage.xsu_used : nil
     }
 
     private func vmStatistics() -> vm_statistics64? {
@@ -75,7 +107,8 @@ public struct SystemCounters: Sendable {
                 func value(_ key: String) -> UInt64 { (stats[key] as? NSNumber)?.uint64Value ?? 0 }
                 out[id] = Counters.Disk(
                     operations: value("Operations (Read)") + value("Operations (Write)"),
-                    totalTimeNs: value("Total Time (Read)") + value("Total Time (Write)"))
+                    totalTimeNs: value("Total Time (Read)") + value("Total Time (Write)"),
+                    bytesRead: value("Bytes (Read)"), bytesWritten: value("Bytes (Write)"))
             }
         }
         return out

@@ -7,12 +7,14 @@ public enum Rates {
         let dt = b.at - a.at
         var r = Reading(memoryUsed: memoryUsed(b))
         r.memory.pressure = b.pressure
+        r.detail.physicalBytes = b.physicalBytes
+        r.detail.compressedBytes = b.compressedPages.map { $0 * b.pageSize }
+        r.detail.swapUsedBytes = b.swapUsedBytes
         guard dt > 0 else { return r }
 
-        if let x = a.cpu, let y = b.cpu {
-            let busy = Double(y.user &- x.user) + Double(y.system &- x.system) + Double(y.nice &- x.nice)
-            let all = busy + Double(y.idle &- x.idle)
-            if all > 0 { r.cpu.busy = busy / all * 100 }
+        if let x = a.cpu, let y = b.cpu { r.cpu.busy = busy(x, y) }
+        if a.cores.count == b.cores.count {
+            r.detail.cores = zip(a.cores, b.cores).map { busy($0, $1) ?? 0 }
         }
         if let x = a.pageIns, let y = b.pageIns {
             r.memory.pageIns = Double(rise(x, y) * b.pageSize) / dt
@@ -26,11 +28,27 @@ public enum Rates {
             let busy = min(timeNs / (dt * 1e9) * 100, 100)
             return ProbeDetails.Disk(busy: busy, responseMs: ops > 0 ? timeNs / ops / 1e6 : 0)
         }
-        if let name = followed, let x = a.interfaces[name], let y = b.interfaces[name] {
-            r.net.down = Double(y.bytesIn &- x.bytesIn) / dt
-            r.net.up = Double(y.bytesOut &- x.bytesOut) / dt
+        let both = b.disks.keys.compactMap { id in a.disks[id].map { ($0, b.disks[id]!) } }
+        if !both.isEmpty {
+            r.detail.diskRead = Double(both.reduce(0) { $0 + rise($1.0.bytesRead, $1.1.bytesRead) }) / dt
+            r.detail.diskWrite = Double(both.reduce(0) { $0 + rise($1.0.bytesWritten, $1.1.bytesWritten) }) / dt
+        }
+        for (name, y) in b.interfaces {
+            guard let x = a.interfaces[name] else { continue }
+            let rate = Reading.Rate(down: Double(y.bytesIn &- x.bytesIn) / dt, up: Double(y.bytesOut &- x.bytesOut) / dt)
+            if name == followed {
+                r.net.down = rate.down
+                r.net.up = rate.up
+            }
+            if rate.down > 0 || rate.up > 0 { r.detail.interfaces[name] = rate }
         }
         return r
+    }
+
+    private static func busy(_ x: Counters.CPU, _ y: Counters.CPU) -> Double? {
+        let busy = Double(y.user &- x.user) + Double(y.system &- x.system) + Double(y.nice &- x.nice)
+        let all = busy + Double(y.idle &- x.idle)
+        return all > 0 ? busy / all * 100 : nil
     }
 
     /// Kernel 64-bit counters only reset on reboot; a drop reads as no change.
