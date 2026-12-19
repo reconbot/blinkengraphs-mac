@@ -20,7 +20,10 @@ final class Monitor {
     static let historyLength = 30
 
     private(set) var reading: Reading?
-    private(set) var findings: [Finding] = [Finding(domain: .clear, severity: .ok, headline: "All clear")]
+    /// The settled Verdict (spec rules/verdict.md, "Settling").
+    private(set) var findings: [Finding] = [.allClear]
+    /// Each rule's stretch in the settled Verdict, newest last (spec rules/episodes.md).
+    private(set) var episodes = Episodes()
     /// 0–1 per Section, oldest first, at most `historyLength`.
     private(set) var history: [Section: [Double]] = [:]
     private(set) var followedAdapter: String?
@@ -28,6 +31,9 @@ final class Monitor {
     private let counters = SystemCounters()
     @ObservationIgnored private var last: Counters?
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var settler = Settler()
+    /// Settling runs on a clock that only moves forward, unlike the wall clock.
+    @ObservationIgnored private let started = ContinuousClock.now
     private let path = NWPathMonitor()
     /// The busiest network rates seen: the Network Meter's full height and the Verdict's upload_peak_bps.
     @ObservationIgnored private var peakDown = 0.0
@@ -63,11 +69,17 @@ final class Monitor {
         push(.disk, ((r.disk.disks ?? []).map(\.busy).max() ?? 0) / 100)
         push(.network, Meter.cubeRoot((r.net.down ?? 0) + (r.net.up ?? 0), max: peakDown + peakUp))
         let diagnostics = SpecResources.defaults.diagnostics
-        // With Diagnostics off there is no Verdict (spec rules/verdict.md).
-        findings =
-            diagnostics.enabled
-            ? Verdict.evaluate(VerdictInput(diagnostics: r.members(diagnostics), uploadPeakBps: peakUp))
-            : []
+        // With Diagnostics off there is no Verdict, and Settling and every Episode end (spec rules/verdict.md).
+        guard diagnostics.enabled else {
+            settler.reset()
+            episodes.pause()
+            findings = []
+            return
+        }
+        let raw = Verdict.evaluate(VerdictInput(diagnostics: r.members(diagnostics), uploadPeakBps: peakUp))
+        let elapsed = (ContinuousClock.now - started) / .seconds(1)
+        findings = settler.settle(at: elapsed, findings: raw, timing: SpecResources.defaults.verdict)
+        episodes.observe(at: Int(Date().timeIntervalSince1970), shown: findings)
     }
 
     private func push(_ section: Section, _ value: Double) {
