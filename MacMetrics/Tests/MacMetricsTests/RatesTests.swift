@@ -1,5 +1,6 @@
 import BlinkengraphsCore
 import Testing
+
 @testable import MacMetrics
 
 private func counters(at: Double, _ edit: (inout Counters) -> Void = { _ in }) -> Counters {
@@ -43,8 +44,12 @@ private func counters(at: Double, _ edit: (inout Counters) -> Void = { _ in }) -
 }
 
 @Test func networkReadsOnlyTheFollowedAdapterAndWraps() {
-    let a = counters(at: 0) { $0.interfaces = ["en0": .init(bytesIn: .max - 999, bytesOut: 0), "en1": .init(bytesIn: 0, bytesOut: 0)] }
-    let b = counters(at: 1) { $0.interfaces = ["en0": .init(bytesIn: 1_000, bytesOut: 500), "en1": .init(bytesIn: 9, bytesOut: 9)] }
+    let a = counters(at: 0) {
+        $0.interfaces = ["en0": .init(bytesIn: .max - 999, bytesOut: 0), "en1": .init(bytesIn: 0, bytesOut: 0)]
+    }
+    let b = counters(at: 1) {
+        $0.interfaces = ["en0": .init(bytesIn: 1_000, bytesOut: 500), "en1": .init(bytesIn: 9, bytesOut: 9)]
+    }
     let net = Rates.reading(from: a, to: b, followed: "en0").net
     #expect(net.down == 2_000)
     #expect(net.up == 500)
@@ -59,21 +64,26 @@ private func counters(at: Double, _ edit: (inout Counters) -> Void = { _ in }) -
 }
 
 @Test func memoryUsedIsAShareOfPhysicalMemory() {
-    let b = counters(at: 1) { $0.usedPages = 524_288 } // 8 GiB of 16 KiB pages
+    let b = counters(at: 1) { $0.usedPages = 524_288 }  // 8 GiB of 16 KiB pages
     #expect(Rates.reading(from: counters(at: 0), to: b, followed: nil).memoryUsed == 0.5)
 }
 
 @Test func theLocalRulesFireFromAReading() {
-    let a = counters(at: 0) { $0.cpu = .init(user: 0, system: 0, idle: 0, nice: 0); $0.pageIns = 0 }
+    let a = counters(at: 0) {
+        $0.cpu = .init(user: 0, system: 0, idle: 0, nice: 0)
+        $0.pageIns = 0
+    }
     let b = counters(at: 1) {
         $0.cpu = .init(user: 95, system: 0, idle: 5, nice: 0)
-        $0.pageIns = 400 // 6.6 MB/s
+        $0.pageIns = 400  // 6.6 MB/s
         $0.pressure = .warn
     }
-    let local = Diagnostics(enabled: true, intervalMs: 1000, via: "auto", members: [
-        .init(role: .cpu, entry: ProbeEntry(url: Probe("cpu://")!)),
-        .init(role: .memory, entry: ProbeEntry(url: Probe("memory://")!)),
-    ])
+    let local = Diagnostics(
+        enabled: true, intervalMs: 1000, via: "auto",
+        members: [
+            .init(role: .cpu, entry: ProbeEntry(url: Probe("cpu://")!)),
+            .init(role: .memory, entry: ProbeEntry(url: Probe("memory://")!)),
+        ])
     let members = Rates.reading(from: a, to: b, followed: nil).members(local)
     let findings = Verdict.evaluate(VerdictInput(diagnostics: members))
     #expect(findings.map(\.headline) == ["CPU pinned at 95%", "Paging heavily: 6.6 MB/s from disk"])
@@ -82,8 +92,10 @@ private func counters(at: Double, _ edit: (inout Counters) -> Void = { _ in }) -
 @Test func aSwitchedOffLocalMemberIsLeftOutOfTheVerdict() {
     let a = counters(at: 0) { $0.cpu = .init(user: 0, system: 0, idle: 0, nice: 0) }
     let b = counters(at: 1) { $0.cpu = .init(user: 95, system: 0, idle: 5, nice: 0) }
-    let off = Diagnostics(enabled: true, intervalMs: 1000, via: "auto", members: [
-        .init(role: .cpu, entry: ProbeEntry(url: Probe("cpu://")!, enabled: false)),
-    ])
+    let off = Diagnostics(
+        enabled: true, intervalMs: 1000, via: "auto",
+        members: [
+            .init(role: .cpu, entry: ProbeEntry(url: Probe("cpu://")!, enabled: false))
+        ])
     #expect(Rates.reading(from: a, to: b, followed: nil).members(off).isEmpty)
 }

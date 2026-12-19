@@ -14,4 +14,5 @@ The App Sandbox blocks the per-process view and some system counters, so the app
 
 ## Consequences
 
-- Moving to Developer ID means the hardened runtime, a signing identity and notarization in `release.yml`; the bundle ID prefix must then be one the owner holds.
+- Moving to Developer ID means the hardened runtime, a signing identity and notarization in `release.yml`.
+- The bundle ID is `io.github.reconbot.blinkengraphs`, under the owner's GitHub name, so releases, preferences and managed profiles (ADR 0006) keep one identity.

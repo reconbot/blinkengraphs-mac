@@ -6,7 +6,13 @@ Menu-bar CPU, memory, disk, network and latency graphs for macOS, with a plain-l
 
 ## Install
 
-Each CI run and release carries `blinkengraphs-mac.zip`, an ad-hoc-signed app that is not notarized ([ADR 0002](docs/adr/0002-ad-hoc-signed-outside-the-app-store.md)). Unzip it into Applications, then allow it once: System Settings › Privacy & Security › Open Anyway, or `xattr -dr com.apple.quarantine /Applications/Blinkengraphs.app`.
+Download `blinkengraphs-<version>-mac.zip` from [Releases](https://github.com/reconbot/blinkengraphs-mac/releases): one app for Apple silicon and Intel. It is ad-hoc signed, not notarized ([ADR 0002](docs/adr/0002-ad-hoc-signed-outside-the-app-store.md)). Unzip it into Applications, then allow it once: System Settings › Privacy & Security › Open Anyway, or `xattr -dr com.apple.quarantine /Applications/Blinkengraphs.app`.
+
+`gh attestation verify blinkengraphs-<version>-mac.zip -R reconbot/blinkengraphs-mac` checks it was built by this repo's release workflow.
+
+## Updates
+
+The app checks for updates daily and offers one in the Panel; nothing installs until you click Update and Relaunch. The gear menu has Check for Updates…, the daily check, and Include Prereleases: every push to `main` publishes a prerelease, and the five newest are kept. Updates are verified with an EdDSA key ([ADR 0005](docs/adr/0005-releases-and-self-update.md)). An administrator can turn them off with a configuration profile ([ADR 0006](docs/adr/0006-managed-updates.md)).
 
 ## Build
 
@@ -15,6 +21,7 @@ git submodule update --init
 brew install xcodegen && xcodegen generate
 open Blinkengraphs.xcodeproj
 swift test --package-path MacMetrics    # counter-to-Metric math
+swift format lint --strict -r App MacMetrics
 scripts/kit-vectors.sh                  # the shared core against this app's spec pin
 ```
 

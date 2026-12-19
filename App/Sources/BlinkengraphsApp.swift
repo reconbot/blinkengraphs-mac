@@ -11,10 +11,13 @@ struct BlinkengraphsApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let monitor = Monitor()
+    private var updates: Updates?
     private var statusBar: StatusBar?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusBar = StatusBar(monitor: monitor)
+        let updates = Updates()
+        self.updates = updates
+        statusBar = StatusBar(monitor: monitor, updates: updates)
         monitor.start()
     }
 }

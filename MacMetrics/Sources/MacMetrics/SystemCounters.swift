@@ -38,10 +38,12 @@ public struct SystemCounters: Sendable {
         var info = host_cpu_load_info()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.stride / MemoryLayout<integer_t>.stride)
         let kr = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count) }
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
+            }
         }
         guard kr == KERN_SUCCESS else { return nil }
-        let t = info.cpu_ticks // CPU_STATE_USER, SYSTEM, IDLE, NICE
+        let t = info.cpu_ticks  // CPU_STATE_USER, SYSTEM, IDLE, NICE
         return Counters.CPU(user: t.0, system: t.1, idle: t.2, nice: t.3)
     }
 
@@ -58,7 +60,8 @@ public struct SystemCounters: Sendable {
     // latency keys at 0 (IOStorageFamily IOBlockStorageDriver.cpp).
     private static func disks() -> [UInt64: Counters.Disk] {
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &iterator) == KERN_SUCCESS
+        guard
+            IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &iterator) == KERN_SUCCESS
         else { return [:] }
         defer { IOObjectRelease(iterator) }
         var out: [UInt64: Counters.Disk] = [:]
@@ -67,10 +70,12 @@ public struct SystemCounters: Sendable {
             var id: UInt64 = 0
             IORegistryEntryGetRegistryEntryID(entry, &id)
             if let stats = IORegistryEntryCreateCFProperty(entry, "Statistics" as CFString, kCFAllocatorDefault, 0)?
-                .takeRetainedValue() as? [String: Any] {
+                .takeRetainedValue() as? [String: Any]
+            {
                 func value(_ key: String) -> UInt64 { (stats[key] as? NSNumber)?.uint64Value ?? 0 }
-                out[id] = Counters.Disk(operations: value("Operations (Read)") + value("Operations (Write)"),
-                                        totalTimeNs: value("Total Time (Read)") + value("Total Time (Write)"))
+                out[id] = Counters.Disk(
+                    operations: value("Operations (Read)") + value("Operations (Write)"),
+                    totalTimeNs: value("Total Time (Read)") + value("Total Time (Write)"))
             }
         }
         return out

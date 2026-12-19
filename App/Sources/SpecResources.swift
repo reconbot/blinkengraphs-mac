@@ -10,7 +10,8 @@ enum SpecResources {
     static let lightTokens: Tokens = load("blinkengraphs.light.tokens", Tokens.decode)
     /// The pinned spec's release, from release-please's manifest.
     /// Soft-fails to "unknown": Xcode may skip dot-files when copying resources.
-    static let specVersion: String = Bundle.main.url(forResource: ".release-please-manifest", withExtension: "json")
+    static let specVersion: String =
+        Bundle.main.url(forResource: ".release-please-manifest", withExtension: "json")
         .flatMap { try? Data(contentsOf: $0) }
         .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }?["."] ?? "unknown"
 
@@ -21,7 +22,7 @@ enum SpecResources {
 
     private static func data(_ name: String) -> Data {
         guard let url = Bundle.main.url(forResource: name, withExtension: "json"),
-              let data = try? Data(contentsOf: url)
+            let data = try? Data(contentsOf: url)
         else { fatalError("\(name).json missing from the bundle; run `git submodule update --init`") }
         return data
     }
