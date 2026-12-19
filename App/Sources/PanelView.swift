@@ -5,6 +5,7 @@ import SwiftUI
 /// The Panel: the Verdict, then each Section's current value and recent history.
 struct PanelView: View {
     let monitor: Monitor
+    @Bindable var updates: Updates
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -12,9 +13,12 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(monitor.findings.enumerated()), id: \.offset) { _, finding in
-                    Label(finding.headline, systemImage: finding.severity == .ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(tokens.ui(finding.severity.token))
-                        .font(.headline)
+                    Label(
+                        finding.headline,
+                        systemImage: finding.severity == .ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                    )
+                    .foregroundStyle(tokens.ui(finding.severity.token))
+                    .font(.headline)
                 }
             }
             Divider()
@@ -27,10 +31,38 @@ struct PanelView: View {
                 }
             }
             Divider()
+            if let version = updates.available {
+                // Offered, never installed unasked (docs/adr/0005).
+                HStack {
+                    Label("blinkengraphs \(version) is available", systemImage: "arrow.down.circle.fill")
+                    Spacer()
+                    Button("Update and Relaunch…") { updates.check() }.buttonStyle(.borderedProminent)
+                }
+                .font(.callout)
+                Divider()
+            }
             HStack {
                 Text(monitor.followedAdapter.map { "Following \($0)" } ?? "No network").foregroundStyle(.secondary)
                 Spacer()
-                Button("Quit") { NSApplication.shared.terminate(nil) }
+                Menu {
+                    Text("blinkengraphs \(AppVersion.display)")
+                    if updates.managed {
+                        Text("Updates are turned off by your organization's policy")
+                    } else if !updates.enabled {
+                        Text("This build doesn't update itself")
+                    } else {
+                        Button("Check for Updates…") { updates.check() }.disabled(!updates.canCheck)
+                        Toggle("Check for Updates Automatically", isOn: $updates.automaticallyChecks)
+                        Toggle("Include Prereleases", isOn: $updates.includePrereleases)
+                    }
+                    Divider()
+                    Button("Quit blinkengraphs") { NSApplication.shared.terminate(nil) }
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
             }
             .font(.caption)
         }
@@ -68,8 +100,9 @@ private struct Sparkline: View {
             let step = geo.size.width / Double(Monitor.historyLength - 1)
             Path { p in
                 for (i, v) in values.enumerated() {
-                    let pt = CGPoint(x: geo.size.width - Double(values.count - 1 - i) * step,
-                                     y: geo.size.height * (1 - min(max(v, 0), 1)))
+                    let pt = CGPoint(
+                        x: geo.size.width - Double(values.count - 1 - i) * step,
+                        y: geo.size.height * (1 - min(max(v, 0), 1)))
                     if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
                 }
             }

@@ -8,7 +8,9 @@
           "type": "generic",
           "path": "project.yml"
         }
-      ]
+      ],
+      "draft": true,
+      "force-tag-creation": true
     }
   }
 }

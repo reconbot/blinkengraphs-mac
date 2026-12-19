@@ -6,35 +6,68 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# A release-please release commit changes only the version and changelog of code that passed on
+# its own merge; the release workflow builds it again (docs/adr/0005). Each job skips it.
 jobs:
-  spec-current:
-    name: Spec is the latest release
+  spec:
+    name: Spec pin is a release
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+      - name: spec submodule is on a release tag
+        run: |
+          git -C spec fetch --tags --quiet
+          git -C spec describe --tags --exact-match HEAD
+      # Behind the latest release only warns, so a spec release never turns main red.
       - run: scripts/spec-current.sh
 
   vectors:
     name: Spec vectors (kit at this app's pins)
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
     runs-on: ubuntu-latest
     container: swift:6.4.3-noble
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
       - run: scripts/kit-vectors.sh
 
+  format:
+    name: swift format
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: swift format lint --strict --recursive App MacMetrics
+
+  scripts:
+    name: Release scripts
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: python3 -m unittest discover -s scripts -p '*_test.py'
+
   mac:
     name: MacMetrics tests and app build
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
       - run: swift test --package-path MacMetrics
       - run: brew install xcodegen
       - run: xcodegen generate
-      - name: Build, ad-hoc signed
+      - name: Build, universal and ad-hoc signed
         run: >
           xcodebuild build
           -project Blinkengraphs.xcodeproj
@@ -42,11 +75,15 @@ jobs:
           -configuration Release
           -destination 'generic/platform=macOS'
           -derivedDataPath DerivedData
+      - name: app size and architectures
+        run: |
+          app=DerivedData/Build/Products/Release/Blinkengraphs.app
+          echo "Blinkengraphs.app: $(lipo -archs "$app/Contents/MacOS/Blinkengraphs"), $(du -sk "$app" | cut -f1) KB" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Zip the app
         run: |
           mkdir -p dist
           ditto -c -k --keepParent DerivedData/Build/Products/Release/Blinkengraphs.app dist/blinkengraphs-mac.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: blinkengraphs-mac
           path: dist/blinkengraphs-mac.zip

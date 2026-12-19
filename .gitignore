@@ -6,3 +6,4 @@ Config/Local.xcconfig
 DerivedData/
 xcuserdata/
 dist/
+__pycache__/

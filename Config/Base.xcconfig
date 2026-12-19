@@ -1,6 +1,9 @@
 // Ad-hoc signed by default: Apple silicon runs no unsigned code, and this needs no Apple account
 // (docs/adr/0002). For your own identity, copy Local.xcconfig.example to Local.xcconfig (git-ignored).
-BUNDLE_ID_PREFIX = org.example
+BUNDLE_ID_PREFIX = io.github.reconbot
+// Verifies every update's EdDSA signature (docs/adr/0005); the private half is the repo secret
+// SPARKLE_ED_KEY, and the release workflow checks the two belong together.
+SPARKLE_PUBLIC_KEY = 
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =

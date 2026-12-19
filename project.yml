@@ -18,6 +18,10 @@ packages:
     exactVersion: 3.1.0
   MacMetrics:
     path: MacMetrics
+  # Self-update (docs/adr/0005).
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.0
 targets:
   Blinkengraphs:
     type: application
@@ -40,6 +44,7 @@ targets:
       - package: BlinkengraphsKit
         product: BlinkengraphsCore
       - package: MacMetrics
+      - package: Sparkle
     info:
       path: App/Info.plist
       properties:
@@ -49,6 +54,12 @@ targets:
         # Menu bar only: no Dock icon, no main window.
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
+        # Sparkle (docs/adr/0005). The release workflow writes the appcast to the `appcast` branch.
+        SUFeedURL: https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/appcast/appcast.xml
+        SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+        SUVerifyUpdateBeforeExtraction: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).blinkengraphs

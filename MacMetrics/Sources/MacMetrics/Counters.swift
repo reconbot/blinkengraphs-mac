@@ -7,7 +7,10 @@ public struct Counters: Sendable, Equatable {
         // natural_t ticks: 32-bit, so they wrap; deltas use wrapping subtraction.
         public var user: UInt32, system: UInt32, idle: UInt32, nice: UInt32
         public init(user: UInt32, system: UInt32, idle: UInt32, nice: UInt32) {
-            self.user = user; self.system = system; self.idle = idle; self.nice = nice
+            self.user = user
+            self.system = system
+            self.idle = idle
+            self.nice = nice
         }
     }
 
@@ -15,13 +18,19 @@ public struct Counters: Sendable, Equatable {
         public var operations: UInt64
         /// Nanoseconds spent on completed requests, reads plus writes.
         public var totalTimeNs: UInt64
-        public init(operations: UInt64, totalTimeNs: UInt64) { self.operations = operations; self.totalTimeNs = totalTimeNs }
+        public init(operations: UInt64, totalTimeNs: UInt64) {
+            self.operations = operations
+            self.totalTimeNs = totalTimeNs
+        }
     }
 
     public struct Interface: Sendable, Equatable {
         // if_data's byte counters are 32-bit: they wrap every 4 GB.
         public var bytesIn: UInt32, bytesOut: UInt32
-        public init(bytesIn: UInt32, bytesOut: UInt32) { self.bytesIn = bytesIn; self.bytesOut = bytesOut }
+        public init(bytesIn: UInt32, bytesOut: UInt32) {
+            self.bytesIn = bytesIn
+            self.bytesOut = bytesOut
+        }
     }
 
     /// Monotonic seconds.
@@ -38,12 +47,20 @@ public struct Counters: Sendable, Equatable {
     public var disks: [UInt64: Disk]
     public var interfaces: [String: Interface]
 
-    public init(at: Double, cpu: CPU? = nil, pageIns: UInt64? = nil, pageSize: UInt64 = 16384,
-                usedPages: UInt64? = nil, physicalBytes: UInt64 = 0, pressure: ProbeDetails.Pressure? = nil,
-                disks: [UInt64: Disk] = [:], interfaces: [String: Interface] = [:]) {
-        self.at = at; self.cpu = cpu; self.pageIns = pageIns; self.pageSize = pageSize
-        self.usedPages = usedPages; self.physicalBytes = physicalBytes; self.pressure = pressure
-        self.disks = disks; self.interfaces = interfaces
+    public init(
+        at: Double, cpu: CPU? = nil, pageIns: UInt64? = nil, pageSize: UInt64 = 16384,
+        usedPages: UInt64? = nil, physicalBytes: UInt64 = 0, pressure: ProbeDetails.Pressure? = nil,
+        disks: [UInt64: Disk] = [:], interfaces: [String: Interface] = [:]
+    ) {
+        self.at = at
+        self.cpu = cpu
+        self.pageIns = pageIns
+        self.pageSize = pageSize
+        self.usedPages = usedPages
+        self.physicalBytes = physicalBytes
+        self.pressure = pressure
+        self.disks = disks
+        self.interfaces = interfaces
     }
 }
 

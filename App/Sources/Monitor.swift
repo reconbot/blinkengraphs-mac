@@ -9,7 +9,10 @@ import Observation
 @MainActor @Observable
 final class Monitor {
     enum Section: String, CaseIterable, Identifiable {
-        case cpu = "CPU", memory = "Memory", disk = "Disk", network = "Network"
+        case cpu = "CPU"
+        case memory = "Memory"
+        case disk = "Disk"
+        case network = "Network"
         var id: Self { self }
         var token: String { "color.section.\(rawValue.lowercased())" }
     }
@@ -46,7 +49,10 @@ final class Monitor {
 
     private func tick() {
         let now = counters.read()
-        guard let previous = last else { last = now; return }
+        guard let previous = last else {
+            last = now
+            return
+        }
         last = now
         let r = Rates.reading(from: previous, to: now, followed: followedAdapter)
         reading = r
@@ -58,7 +64,8 @@ final class Monitor {
         push(.network, Meter.cubeRoot((r.net.down ?? 0) + (r.net.up ?? 0), max: peakDown + peakUp))
         let diagnostics = SpecResources.defaults.diagnostics
         // With Diagnostics off there is no Verdict (spec rules/verdict.md).
-        findings = diagnostics.enabled
+        findings =
+            diagnostics.enabled
             ? Verdict.evaluate(VerdictInput(diagnostics: r.members(diagnostics), uploadPeakBps: peakUp))
             : []
     }

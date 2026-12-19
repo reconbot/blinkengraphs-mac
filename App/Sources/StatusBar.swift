@@ -11,11 +11,11 @@ final class StatusBar: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
 
-    init(monitor: Monitor) {
+    init(monitor: Monitor, updates: Updates) {
         self.monitor = monitor
         super.init()
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: PanelView(monitor: monitor))
+        popover.contentViewController = NSHostingController(rootView: PanelView(monitor: monitor, updates: updates))
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.setAccessibilityLabel("blinkengraphs")
@@ -25,15 +25,22 @@ final class StatusBar: NSObject {
 
     @objc private func toggle() {
         guard let button = item.button else { return }
-        if popover.isShown { popover.performClose(nil) } else {
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
     }
 
     private func observe() {
-        withObservationTracking { _ = monitor.history } onChange: { [weak self] in
-            Task { @MainActor in self?.redraw(); self?.observe() }
+        withObservationTracking {
+            _ = monitor.history
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.redraw()
+                self?.observe()
+            }
         }
     }
 
