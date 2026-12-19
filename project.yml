@@ -15,7 +15,7 @@ packages:
   # Keep in step with MacMetrics/Package.swift; scripts/kit-vectors.sh reads this version.
   BlinkengraphsKit:
     url: https://github.com/reconbot/blinkengraphs-kit
-    exactVersion: 4.3.0
+    exactVersion: 4.5.0
   MacMetrics:
     path: MacMetrics
   # Self-update (docs/adr/0005).
@@ -48,6 +48,8 @@ targets:
     dependencies:
       - package: BlinkengraphsKit
         product: BlinkengraphsCore
+      - package: BlinkengraphsKit
+        product: BlinkengraphsNet
       - package: MacMetrics
       - package: Sparkle
       # The command line ships inside the app, beside nothing it could collide with: a
@@ -68,6 +70,8 @@ targets:
         # Menu bar only: no Dock icon, no main window.
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
+        # The Gateway Probe reaches the local network; macOS asks once (docs/adr/0011).
+        NSLocalNetworkUsageDescription: blinkengraphs measures your router's latency to tell Wi-Fi problems from internet ones.
         # Sparkle (docs/adr/0005). The release workflow writes the appcast to the `appcast` branch.
         SUFeedURL: https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/appcast/appcast.xml
         SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
