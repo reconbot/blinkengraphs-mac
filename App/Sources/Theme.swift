@@ -33,6 +33,12 @@ struct Palette: Sendable {
     func color(_ path: String) -> Color { tokens.ui(path) }
     func severity(_ s: Severity) -> Color { color(s.token) }
     func section(_ name: String) -> Color { color("color.section.\(name)") }
+    /// The Section colour a Probe's line takes by its ProbeLayout slot, so it keeps its colour
+    /// when others change; the same order as iOS.
+    static func seriesSection(_ slot: Int) -> String {
+        let order = ["latency", "network", "upload", "memory", "disk", "cpu"]
+        return order[slot % order.count]
+    }
 
     var background: Color { color("color.surface.background") }
     var card: Color { color("color.surface.card") }

@@ -1,4 +1,5 @@
 import BlinkengraphsCore
+import BlinkengraphsNet
 import MacMetrics
 import ServiceManagement
 import SwiftUI
@@ -299,6 +300,7 @@ struct NetworkTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             RangePicker(range: $range)
+            LatencyCard(monitor: monitor, range: range)
             Card {
                 CardHeader(title: "Network", color: palette.section("network"), value: monitor.readout(.network))
                 throughput.frame(height: 60)
@@ -318,8 +320,14 @@ struct NetworkTab: View {
                 }
             }
             ConnectionCard(monitor: monitor)
-            Text("Latency Probes, the Hop Trace and the Public Address are coming to this tab.")
-                .font(.caption).foregroundStyle(palette.textWeak)
+            if let shot = monitor.network {
+                ForEach(monitor.layout.traced) { entry in
+                    if let hops = shot.hops[entry.probe], !hops.isEmpty {
+                        Card { HopTable(title: "Hop Trace · \(entry.label)", hops: hops, names: monitor.engine.hopNames) }
+                    }
+                }
+                if !shot.publicAddress.isEmpty { Card { PublicAddressCard(readings: shot.publicAddress) } }
+            }
         }
     }
 }
@@ -332,6 +340,112 @@ extension NetworkTab {
         let up = probe.map { monitor.graph($0, series: "up", range: range) } ?? []
         let top = GraphScale.niceCeiling((down + up).compactMap(\.value).max() ?? 1)
         return HistoryGraph(lines: [.init(points: down, section: "network"), .init(points: up, section: "upload")], top: top)
+    }
+}
+
+/// Each round-trip Probe's latency on the followed Link, graphed, with its shown latency and loss
+/// (spec rules/probe-stats.md). A Probe the OS refused to send says so: `denied` is never loss.
+struct LatencyCard: View {
+    let monitor: Monitor
+    let range: GraphRange
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let layout = monitor.layout
+        let shot = monitor.network
+        Card {
+            CardHeader(title: "Latency", color: palette.section("latency"))
+            let lines = layout.graphed.map {
+                HistoryGraph.Line(points: monitor.latency($0.probe, range: range), section: Palette.seriesSection($0.slot))
+            }
+            let top = GraphScale.niceCeiling(lines.flatMap(\.points).compactMap(\.value).max() ?? 1)
+            HistoryGraph(lines: lines, top: top).frame(height: 70)
+            ForEach(layout.cards) { entry in
+                HStack(spacing: 6) {
+                    Circle().fill(palette.section(Palette.seriesSection(entry.slot))).frame(width: 6, height: 6)
+                        .opacity(entry.graphed ? 1 : 0)
+                    Text(Self.name(entry)).lineLimit(1)
+                    Spacer()
+                    Text(Self.reading(entry.probe, shot)).monospacedDigit()
+                }
+                .font(.caption)
+            }
+        }
+    }
+
+    /// The label with its scheme, since Diagnostics gives ICMP and HTTPS the same label.
+    private static func name(_ entry: ProbeLayout.Entry) -> String {
+        let label = entry.label.prefix(1).uppercased() + entry.label.dropFirst()
+        return "\(label) · \(entry.probe.scheme.rawValue.uppercased())"
+    }
+
+    private static func reading(_ probe: Probe, _ shot: Measurements.Snapshot?) -> String {
+        guard let shot else { return "–" }
+        if let reason = shot.notSent[probe] { return reason.rawValue }
+        guard let stats = shot.stats[probe] else { return "–" }
+        let rtt = stats.rttMs.map(Format.ms) ?? "–"
+        return stats.loss > 0 ? "\(rtt) · \(Format.percent(stats.loss * 100)) loss" : rtt
+    }
+}
+
+/// One Hop Trace's hops, as an mtr-style table (spec rules/hop-trace.md).
+struct HopTable: View {
+    let title: String
+    let hops: [HopRow]
+    let names: [String: String]
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        CardHeader(title: title, color: palette.section("latency"))
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 2) {
+            GridRow {
+                Text("#")
+                Text("Host")
+                Text("Loss").gridColumnAlignment(.trailing)
+                Text("Avg").gridColumnAlignment(.trailing)
+                Text("Worst").gridColumnAlignment(.trailing)
+            }
+            .foregroundStyle(palette.textWeak)
+            ForEach(hops, id: \.ttl) { hop in
+                GridRow {
+                    Text("\(hop.ttl)").foregroundStyle(palette.textWeak)
+                    Text(hop.addr.map { names[$0] ?? $0 } ?? "*").lineLimit(1).truncationMode(.middle)
+                    Text(Format.percent(hop.loss * 100))
+                    Text(hop.avgMs.map(Format.ms) ?? "–")
+                    Text(hop.worstMs.map(Format.ms) ?? "–")
+                }
+            }
+        }
+        .font(.caption).monospacedDigit()
+    }
+}
+
+/// The Public Address per family (spec rules/public-address.md).
+struct PublicAddressCard: View {
+    let readings: [IPFamily: PublicAddressReading]
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        CardHeader(title: "Public Address", color: palette.section("network"))
+        ForEach([IPFamily.ipv4, .ipv6], id: \.self) { family in
+            if let r = readings[family] {
+                HStack {
+                    Text(family == .ipv4 ? "IPv4" : "IPv6").foregroundStyle(palette.textWeak)
+                    Spacer()
+                    Text(Self.text(r)).textSelection(.enabled)
+                }
+                .font(.caption)
+            }
+        }
+    }
+
+    private static func text(_ r: PublicAddressReading) -> String {
+        switch r.state {
+        case .none: "none"
+        case .nat64: "NAT64"
+        case .differ: [r.dns, r.https].compactMap { $0 }.joined(separator: " / ")
+        case .agree, .single: r.address ?? "–"
+        }
     }
 }
 

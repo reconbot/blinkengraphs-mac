@@ -1,12 +1,14 @@
 import AppKit
 import BlinkengraphsCore
+import BlinkengraphsNet
 import Foundation
 import MacMetrics
 import Network
 import Observation
 
-/// Reads the local Metrics every Diagnostics `interval_ms` into the kit's `Measurements`, which
-/// keeps History and settles the Verdict, and saves History to disk (docs/adr/0008).
+/// Reads the local Metrics every Diagnostics `interval_ms` into the kit's `ProbeEngine`, which
+/// also sends the network Probes, keeps History on disk and settles the Verdict (docs/adr/0008,
+/// 0011). The Network View window reads the same `engine`.
 @MainActor @Observable
 final class Monitor {
     enum Section: String, CaseIterable, Identifiable {
@@ -22,16 +24,24 @@ final class Monitor {
 
     /// Two minutes at the default interval: the Meters and tiles; ranged graphs read History.
     static let historyLength = 120
-    static let saveEvery: TimeInterval = 60
+    /// After a wake or a return, the Pause lasts this much longer, so Probes sent before the
+    /// network is usable aren't counted (spec rules/history.md, "Pauses"); the spec vectors' 2 s.
+    static let resumeSettle = 2.0
 
+    /// Sends the network Probes and holds History, Episodes and the settled Verdict.
+    let engine: ProbeEngine
     private(set) var reading: Reading?
     /// The settled Verdict (spec rules/verdict.md, "Settling"); empty with Diagnostics off.
-    private(set) var findings: [Finding] = [.allClear]
-    private(set) var paused = false
+    var findings: [Finding] {
+        if let shown { return shown }
+        let s = engine.snapshot
+        return s.diagnosticsOff ? [] : s.findings
+    }
+    var paused: Bool { fixture == nil && engine.snapshot.paused }
     /// Each rule's stretch in the settled Verdict (spec rules/episodes.md).
     var episodes: Episodes {
         _ = tick
-        return measurements.episodes
+        return fixture?.episodes ?? engine.episodes
     }
     /// 0–1 per Section, oldest first, at most `historyLength`: the Meters.
     private(set) var history: [Section: [Double]] = [:]
@@ -53,17 +63,17 @@ final class Monitor {
     }
 
     private let defaults = SpecResources.defaults
-    @ObservationIgnored private var measurements: Measurements
-    @ObservationIgnored private let store = HistoryStore(directory: Monitor.historyDirectory)
-    @ObservationIgnored private var loaded = false
-    @ObservationIgnored private var lastSave = Date()
+    /// A fixture scenario's Measurements and Verdict, shown instead of the engine's (CI screenshots).
+    @ObservationIgnored private var fixture: Measurements?
+    private var shown: [Finding]?
+    /// The last route reported, applied again when measuring resumes.
+    @ObservationIgnored private var route: PathState?
+    @ObservationIgnored private var measuring = false
     private let counters = SystemCounters()
     private let snapshot = ProcessSnapshot()
     @ObservationIgnored private var lastProcesses: (at: Double, rows: [ProcessCounters])?
     @ObservationIgnored private var last: Counters?
     @ObservationIgnored private var timer: Timer?
-    /// Settling runs on a clock that only moves forward, unlike the wall clock.
-    @ObservationIgnored private let started = ContinuousClock.now
     private let path = NWPathMonitor()
     /// The busiest network rates seen: the Network Meter's full height and the Verdict's upload_peak_bps.
     @ObservationIgnored private var peakDown = 0.0
@@ -71,21 +81,22 @@ final class Monitor {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     init() {
-        measurements = Measurements(defaults: SpecResources.defaults, settle: 0)
+        engine = ProbeEngine(
+            defaults: SpecResources.defaults, config: SpecResources.defaults.probeConfig,
+            store: HistoryStore(directory: Monitor.historyDirectory), resumeSettle: Self.resumeSettle,
+            supports: SpecResources.supports)
     }
 
     func start() {
+        // The first start loads History; a launch at sign-in is a wake (spec rules/history.md).
+        resume(Self.launchedAtLogin ? .wake : .other)
         // The Followed Adapter is the one carrying the default route; the OS lists it first.
         path.pathUpdateHandler = { [weak self] update in
-            let first = update.availableInterfaces.first
-            let kind = first.map { Self.kind($0.type) }
-            let up = update.status == .satisfied
-            Task { @MainActor in self?.route(first?.name, kind: kind, up: up) }
+            let state = PathState(update)
+            Task { @MainActor in self?.apply(state) }
         }
         path.start(queue: .main)
         observePauses()
-        last = counters.read()
-        Task { await load() }
         let interval = Double(defaults.diagnostics.intervalMs) / 1000
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.step() }
@@ -94,11 +105,8 @@ final class Monitor {
 
     /// Saves what's unsaved and closes the open stretch as a Pause: the app is quitting.
     func stop() async {
-        let now = Date().timeIntervalSince1970
-        measurements.pause(at: now)
-        measurements.mark(at: now)
-        await store.append(measurements.takeUnsaved(), now: Int(now))
-        await store.saveEpisodes(measurements.episodes.list)
+        measuring = false
+        await engine.stop().value
     }
 
     /// A Section's History over `range`, 0–1 where `scale` gives full height.
@@ -106,19 +114,34 @@ final class Monitor {
         _ = tick
         return Graph.points(
             range, now: Int(Date().timeIntervalSince1970),
-            source: measurements.history.source(HistoryKey(link: .local, probe: probe, series: series)),
+            source: (fixture?.history ?? engine.history).source(HistoryKey(link: .local, probe: probe, series: series)),
+            aggregate: defaults.graphAggregate)
+    }
+
+    /// The network Probes as the Panel shows them: labels, order and colour slots.
+    var layout: ProbeLayout { ProbeLayout(engine.schedule) }
+
+    /// The engine's latest refresh; nil while a fixture is shown, which carries no network Probes.
+    var network: Measurements.Snapshot? { fixture == nil ? engine.snapshot : nil }
+
+    /// A network Probe's latency on the followed Link over `range`, in ms.
+    func latency(_ probe: Probe, range: GraphRange) -> [GraphPoint] {
+        _ = tick
+        let key = HistoryKey(link: engine.route.link, probe: probe)
+        return Graph.points(
+            range, now: Int(Date().timeIntervalSince1970), source: engine.history.source(key),
             aggregate: defaults.graphAggregate)
     }
 
     /// The local Diagnostics member of `role`, as Diagnostics names its URL.
     func probe(_ role: Role) -> Probe? { defaults.diagnostics.members.first { $0.role == role }?.entry.url }
 
-    private func route(_ name: String?, kind: String?, up: Bool) {
-        followedAdapter = name
-        followedKind = kind
-        addresses = name.map(InterfaceAddresses.read) ?? []
-        let link = name.map { Link(interface: $0, gateway: nil) } ?? Link(interface: "none", gateway: nil)
-        measurements.setPath(link: link, up: up, viaVPN: false, at: now)
+    private func apply(_ state: PathState) {
+        route = state
+        followedAdapter = state.route.interfaceName
+        followedKind = state.kind
+        addresses = state.route.interfaceName.map(InterfaceAddresses.read) ?? []
+        engine.apply(state.route)
     }
 
     private var now: Double { Date().timeIntervalSince1970 }
@@ -141,25 +164,17 @@ final class Monitor {
         push(.network, Meter.cubeRoot((r.net.down ?? 0) + (r.net.up ?? 0), max: peakDown + peakUp))
         record(r, at: now)
         tick += 1
-        if loaded, Date().timeIntervalSince(lastSave) >= Self.saveEvery {
-            lastSave = Date()
-            Task { await save() }
-        }
     }
 
+    /// The engine judges and saves on its own clock; this only feeds it the local Probes.
     private func record(_ r: Reading, at t: Double) {
         for role in [Role.cpu, .memory, .disk, .net] {
-            if let probe = probe(role), let details = r.details(role) { measurements.setLast(details, of: probe) }
+            if let probe = probe(role), let details = r.details(role) { engine.setLast(details, of: probe) }
         }
         for (role, series, value) in Self.series(r) {
-            if let probe = probe(role), let value { measurements.recordLocal(probe, series: series, value: value, at: t) }
+            if let probe = probe(role), let value { engine.recordLocal(probe, series: series, value: value, at: t) }
         }
-        measurements.setUploadPeak(peakUp)
-        measurements.advance(now: t)
-        measurements.judge(now: t, clock: (ContinuousClock.now - started) / .seconds(1))
-        let shot = measurements.snapshot(now: t)
-        paused = shot.paused
-        findings = shot.diagnosticsOff ? [] : shot.findings
+        engine.setUploadPeak(peakUp)
     }
 
     /// The series each local scheme yields (spec rules/probe.md, "Schemes"). Memory in use stands
@@ -205,49 +220,24 @@ final class Monitor {
         }
     }
 
+    /// Stopping the engine records the Pause and saves it.
     private func pause() {
-        measurements.pause(at: now)
-        Task { await save() }
+        guard measuring else { return }
+        measuring = false
+        engine.stop()
     }
 
     private func resume(_ kind: Pause.Resume) {
-        measurements.resume(at: now, after: kind)
+        guard !measuring else { return }
+        measuring = true
+        engine.start(after: kind)
+        // The engine waits for a route report after each start; the path may not change again.
+        if let route { engine.apply(route.route) }
         // Rates across a Pause mean nothing; start counting again.
         last = counters.read()
     }
 
     // MARK: - Disk
-
-    /// Restores History once, at launch: a quit or kill leaves a Pause from the newest record to
-    /// now, which ends here.
-    private func load() async {
-        let records = await store.load()
-        var restored = History(defaults: defaults)
-        restored.replay(records)
-        let t = now
-        measurements.restore(restored, launch: t)
-        measurements.restoreEpisodes(await store.loadEpisodes())
-        measurements.resume(at: t, after: Self.launchedAtLogin ? .wake : .other)
-        measurements.advance(now: t)
-        _ = measurements.takeUnsaved()
-        await store.compact(measurements.history.archiveRecords)
-        await store.prune(rawCutoff: measurements.history.rawCutoff(now: Int(t)))
-        await store.finishLoad()
-        loaded = true
-    }
-
-    private func save() async {
-        guard loaded else { return }
-        let t = now
-        var records = measurements.takeUnsaved()
-        if records.isEmpty {
-            measurements.mark(at: t)
-            records = measurements.takeUnsaved()
-        }
-        await store.append(records, now: Int(t))
-        await store.prune(rawCutoff: measurements.history.rawCutoff(now: Int(t)))
-        await store.saveEpisodes(measurements.episodes.list)
-    }
 
     /// The kit's `HistoryStore.applicationSupport` is the iOS container's; an unsandboxed Mac app
     /// shares Application Support with every other app, so History gets its own folder.
@@ -272,21 +262,12 @@ final class Monitor {
         lastProcesses = (at, rows)
     }
 
-    private nonisolated static func kind(_ type: NWInterface.InterfaceType) -> String {
-        switch type {
-        case .wifi: "Wi-Fi"
-        case .wiredEthernet: "Ethernet"
-        case .cellular: "Cellular"
-        case .loopback: "Loopback"
-        default: "Other"
-        }
-    }
-
     // MARK: - Fixtures
 
     /// Shows a spec fixture scenario instead of this Mac (spec fixtures/), for CI screenshots:
     /// each 0–1 series becomes the Meters, History ending now, and a Reading from its last value.
     func show(_ f: Fixture, processes rows: [ProcessRow], name: String, kind: String, addresses: [String]) {
+        var measurements = Measurements(defaults: defaults, settle: 0)
         let end = now
         let n = f.cpu.count
         let fullNet = 12_500_000.0  // 100 Mbit/s fills the Network Meter.
@@ -312,8 +293,8 @@ final class Monitor {
             if let probe = probe(role), let details = r.details(role) { measurements.setLast(details, of: probe) }
         }
         measurements.advance(now: end)
-        let raw = Verdict.evaluate(VerdictInput(diagnostics: r.members(defaults.diagnostics), uploadPeakBps: fullNet))
-        findings = raw
+        fixture = measurements
+        shown = Verdict.evaluate(VerdictInput(diagnostics: r.members(defaults.diagnostics), uploadPeakBps: fullNet))
         processes = rows
         followedAdapter = name
         followedKind = kind

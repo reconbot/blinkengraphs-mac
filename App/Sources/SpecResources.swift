@@ -20,6 +20,15 @@ enum SpecResources {
         .flatMap { try? Data(contentsOf: $0) }
         .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }?["."] ?? "unknown"
 
+    /// The Probes this app runs: every local scheme, which `Monitor` samples, and the network
+    /// Probes the kit's `ProbeEngine` can send. It has no SOCKS `via`, no TCP Hop Trace and only
+    /// the DNS record types it can encode, as on iOS.
+    static func supports(_ probe: Probe) -> Bool {
+        probe.scheme.isLocal
+            || (probe.via == nil && probe.traceTCPPort == nil
+                && (probe.scheme != .dns || DNSRecord.code(probe.recordType) != nil))
+    }
+
     private static func load<T>(_ name: String, _ decode: (Data) throws -> T) -> T {
         guard let value = try? decode(data(name)) else { fatalError("\(name).json missing or invalid") }
         return value
