@@ -4,7 +4,7 @@ import MacMetrics
 import Network
 import Observation
 
-/// Reads the local Metrics every `system_interval_ms`, keeps a short history per Section for the
+/// Reads the local Metrics every Diagnostics `interval_ms`, keeps a short history per Section for the
 /// Meters, and evaluates the Verdict. Probes come later; until then only the Local rules can fire.
 @MainActor @Observable
 final class Monitor {
@@ -38,7 +38,7 @@ final class Monitor {
         }
         path.start(queue: .main)
         last = counters.read()
-        let interval = Double(SpecResources.systemIntervalMs) / 1000
+        let interval = Double(SpecResources.defaults.diagnostics.intervalMs) / 1000
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -50,14 +50,17 @@ final class Monitor {
         last = now
         let r = Rates.reading(from: previous, to: now, followed: followedAdapter)
         reading = r
-        let s = r.sample
-        peakDown = max(peakDown, s.netDown ?? 0)
-        peakUp = max(peakUp, s.netUp ?? 0)
-        push(.cpu, (s.cpuBusy ?? 0) / 100)
+        peakDown = max(peakDown, r.net.down ?? 0)
+        peakUp = max(peakUp, r.net.up ?? 0)
+        push(.cpu, (r.cpu.busy ?? 0) / 100)
         push(.memory, r.memoryUsed ?? 0)
-        push(.disk, (s.disks.map(\.busy).max() ?? 0) / 100)
-        push(.network, Meter.cubeRoot((s.netDown ?? 0) + (s.netUp ?? 0), max: peakDown + peakUp))
-        findings = Verdict.evaluate(VerdictInput(probes: [], sample: s, uploadPeakBps: peakUp))
+        push(.disk, ((r.disk.disks ?? []).map(\.busy).max() ?? 0) / 100)
+        push(.network, Meter.cubeRoot((r.net.down ?? 0) + (r.net.up ?? 0), max: peakDown + peakUp))
+        let diagnostics = SpecResources.defaults.diagnostics
+        // With Diagnostics off there is no Verdict (spec rules/verdict.md).
+        findings = diagnostics.enabled
+            ? Verdict.evaluate(VerdictInput(diagnostics: r.members(diagnostics), uploadPeakBps: peakUp))
+            : []
     }
 
     private func push(_ section: Section, _ value: Double) {
