@@ -33,9 +33,11 @@ enum ScreenshotRun {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         // Ranged graphs show the fixture's two minutes.
         UserDefaults.standard.set(GraphRange.oneMinute.rawValue, forKey: AppSettings.Key.range)
+        UserDefaults.standard.set(GraphRange.oneMinute.rawValue, forKey: AppSettings.Key.networkRange)
         let files = ((try? FileManager.default.contentsOfDirectory(at: scenarios, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        var index = "| Scenario | Menu bar | Overview | System | Network |\n|---|---|---|---|---|\n"
+        var index =
+            "| Scenario | Menu bar | Overview | System | Network | Network window |\n|---|---|---|---|---|---|\n"
         for file in files {
             // A scenario that doesn't decode fails the run, rather than leaving a row out unseen.
             let fixture: Fixture
@@ -61,6 +63,13 @@ enum ScreenshotRun {
                     if appearance == .dark { cells.append("![\(fixture.caption), \(tab.rawValue)](\(name))") }
                 }
             }
+            for appearance in [Appearance.dark, .light] {
+                let name = "network-window-\(fixture.name)\(appearance == .light ? "-light" : "").png"
+                render(
+                    Themed { NetworkWindow.Screen(monitor: monitor) }, size: NSSize(width: 560, height: 1900),
+                    appearance: appearance, to: out.appendingPathComponent(name))
+                if appearance == .dark { cells.append("![\(fixture.caption), Network window](\(name))") }
+            }
             index += "| \(fixture.caption) | " + cells.joined(separator: " | ") + " |\n"
         }
         try? index.write(to: out.appendingPathComponent("index.md"), atomically: true, encoding: .utf8)
@@ -69,11 +78,17 @@ enum ScreenshotRun {
 
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
     private static func render(monitor: Monitor, tab: PanelTab, appearance: Appearance, to url: URL) {
+        render(
+            Themed { PanelView(monitor: monitor, updates: Updates(offline: true), tab: tab) }, size: nil,
+            appearance: appearance, to: url)
+    }
+
+    /// `size` nil fits the view; the Network window scrolls, so it takes a tall fixed one.
+    private static func render(_ root: some View, size fixed: NSSize?, appearance: Appearance, to url: URL) {
         UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
-        let root = Themed { PanelView(monitor: monitor, updates: Updates(offline: true), tab: tab) }
         let host = NSHostingView(rootView: root)
         host.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
-        let size = host.fittingSize
+        let size = fixed ?? host.fittingSize
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = host.appearance

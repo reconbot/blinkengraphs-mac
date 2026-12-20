@@ -148,6 +148,8 @@ extension NetworkWindow {
         let readings: [IPFamily: PublicAddressReading]
         /// The Public Address members that are on.
         let families: [IPFamily]
+        /// Why a lookup can't finish now, shown instead of "Looking up…" that would never end.
+        var blocked: String?
         @Environment(\.palette) private var palette
 
         var body: some View {
@@ -166,7 +168,7 @@ extension NetworkWindow {
                 VStack(alignment: .leading, spacing: 2) {
                     switch r?.state {
                     case nil:
-                        Text("Looking up…").foregroundStyle(palette.textWeak)
+                        Text(blocked ?? "Looking up…").foregroundStyle(palette.textWeak)
                     case .none?:
                         Text("No \(family) internet").foregroundStyle(palette.textWeak)
                     case .nat64?:

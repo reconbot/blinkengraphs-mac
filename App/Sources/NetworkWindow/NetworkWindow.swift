@@ -29,12 +29,21 @@ enum NetworkWindow {
     /// The engine's refresh as the screen reads it.
     @MainActor static func dashboard(_ monitor: Monitor) -> Dashboard {
         let engine = monitor.engine
-        let s = engine.snapshot
+        // A fixture's refresh in CI screenshots, else the engine's.
+        let s = monitor.network ?? engine.snapshot
         return Dashboard(
             findings: s.findings, diagnosticsOff: s.diagnosticsOff, stats: s.stats, notSent: s.notSent,
-            path: monitor.path, hops: s.hops, hopNames: engine.hopNames, window: s.window, now: engine.now,
-            history: engine.history, schedule: engine.schedule, layout: monitor.layout, live: true,
+            path: monitor.path, hops: s.hops, hopNames: engine.hopNames, window: s.window, now: s.now,
+            history: monitor.networkHistory, schedule: engine.schedule, layout: monitor.layout, live: true,
             captivePortal: s.captivePortal, publicAddress: s.publicAddress, links: s.links)
+    }
+
+    /// A Public Address lookup can't reach its server offline or behind a sign-in page.
+    static func blockedReason(_ d: Dashboard) -> String? {
+        let domains = Set(d.findings.map(\.domain))
+        if !d.path.satisfied || domains.contains(.offline) { return "Not while offline" }
+        if d.captivePortal || domains.contains(.captivePortal) { return "After you sign in" }
+        return nil
     }
 
     /// The sections in the spec's order, with the report in the toolbar.
@@ -74,7 +83,9 @@ enum NetworkWindow {
                         link: shownLink ?? dashboard.path.link, compare: $compare)
                     ProbeGrid(dashboard: dashboard, series: series)
                     if !dashboard.publicFamilies.isEmpty {
-                        PublicAddressCard(readings: dashboard.publicAddress, families: dashboard.publicFamilies)
+                        PublicAddressCard(
+                            readings: dashboard.publicAddress, families: dashboard.publicFamilies,
+                            blocked: NetworkWindow.blockedReason(dashboard))
                     }
                     ForEach(dashboard.layout.traced.filter { dashboard.hops[$0.probe] != nil }) { entry in
                         HopTraceCard(title: entry.name, rows: dashboard.hops[entry.probe] ?? [], names: dashboard.hopNames)
@@ -169,10 +180,22 @@ extension PathState {
 extension Palette {
     var loss: Color { color("color.loss") }
 
-    /// One color per graphed Probe, in schedule order; borrowed from the Section colors.
+    /// One color per scheduled Probe, in schedule order; borrowed from the Section colors. The
+    /// default Diagnostics schedule ten Probes, so past the six Sections come halfway blends of
+    /// two, picked so the DNS and Captive-portal cards (slots 7 to 9) don't repeat a line's color.
     func series(_ index: Int) -> Color {
         let order = ["network", "latency", "upload", "memory", "disk", "cpu"]
-        return color("color.section.\(order[index % order.count])")
+        let blends = [
+            ("upload", "disk"), ("cpu", "cpu"), ("latency", "upload"), ("memory", "cpu"), ("network", "memory"),
+            ("latency", "memory"),
+        ]
+        let i = index % (order.count + blends.count)
+        if i < order.count { return color("color.section.\(order[i])") }
+        let (a, b) = blends[i - order.count]
+        guard let x = tokens.color("color.section.\(a)"), let y = tokens.color("color.section.\(b)") else {
+            return color("color.section.\(a)")
+        }
+        return Color(red: (x.r + y.r) / 2, green: (x.g + y.g) / 2, blue: (x.b + y.b) / 2)
     }
 
     var cardRadius: CGFloat { min(style.cornerRadius * 3, 28) }
