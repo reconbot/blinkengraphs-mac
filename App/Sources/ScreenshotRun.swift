@@ -18,8 +18,9 @@ struct Fixture: Decodable {
     }
 }
 
-/// `Blinkengraphs --screenshots <scenarios dir> <out dir>`: renders the Panel's tabs for every
-/// scenario in dark and light, writes PNGs and an index.md, and exits. CI runs it on every push
+/// `Blinkengraphs --screenshots <scenarios dir> <out dir>`: renders the menu bar Meters, the
+/// Panel's tabs and the Network window for every scenario in dark and light, then Settings and
+/// the app icon once; writes PNGs and an index.md, and exits. CI runs it on every push
 /// (docs/adr/0010), as Windows and iOS render theirs.
 @MainActor
 enum ScreenshotRun {
@@ -72,6 +73,17 @@ enum ScreenshotRun {
             }
             index += "| \(fixture.caption) | " + cells.joined(separator: " | ") + " |\n"
         }
+        // Settings and the app icon read no scenario, so each renders once.
+        let monitor = Monitor()
+        var cells: [String] = []
+        for appearance in [Appearance.dark, .light] {
+            let name = "panel-settings\(appearance == .light ? "-light" : "").png"
+            render(monitor: monitor, tab: .settings, appearance: appearance, to: out.appendingPathComponent(name))
+            cells.append("![Settings, \(appearance == .light ? "light" : "dark")](\(name))")
+        }
+        icon(to: out.appendingPathComponent("app-icon.png"))
+        cells.append("![App icon](app-icon.png)")
+        index += "\n| Settings | Settings, light | App icon |\n|---|---|---|\n| " + cells.joined(separator: " | ") + " |\n"
         try? index.write(to: out.appendingPathComponent("index.md"), atomically: true, encoding: .utf8)
         exit(0)
     }
@@ -99,6 +111,21 @@ enum ScreenshotRun {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
         host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    /// The icon Finder and the Dock show, at 256 pt.
+    private static func icon(to url: URL) {
+        let side = 256
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSApp.applicationIconImage.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 

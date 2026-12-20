@@ -220,3 +220,15 @@ jobs:
           git -C appcast-branch commit -m "chore: appcast $SEMVER ($CHANNEL)"
           git -C appcast-branch push origin appcast
           echo "Appcast: $SEMVER on $CHANNEL" >> "$GITHUB_STEP_SUMMARY"
+
+  # Every published release and prerelease shows the screenshots of the code it ships.
+  screenshots:
+    needs: [release-please, version, publish]
+    permissions:
+      contents: write
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    uses: ./.github/workflows/release-screenshots.yml
+    with:
+      tag: ${{ inputs.tag || format('v{0}', needs.version.outputs.semver) }}
+      # A prerelease shows them only if this push rendered any.
+      optional: ${{ needs.version.outputs.prerelease == 'true' }}
