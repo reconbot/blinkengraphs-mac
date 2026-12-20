@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/reconbot/blinkengraphs-mac/compare/v1.0.0...v1.0.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* Meters warn past their thresholds; Memory takes the pressure level; sizes read alike ([#26](https://github.com/reconbot/blinkengraphs-mac/issues/26)) ([fc04d02](https://github.com/reconbot/blinkengraphs-mac/commit/fc04d024ea056833397086a8e418c37bb67958cb))
+
 ## [1.0.0](https://github.com/reconbot/blinkengraphs-mac/compare/v0.1.0...v1.0.0) (2026-12-19)
 
 
