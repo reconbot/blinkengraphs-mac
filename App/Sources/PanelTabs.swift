@@ -169,8 +169,8 @@ struct SystemTab: View {
                 Card {
                     header(.memory)
                     graph(.memory, "commit", "memory")
-                    detail("Compressed", Format.bytes(d?.compressedBytes.map(Double.init)))
-                    detail("Swap used", Format.bytes(d?.swapUsedBytes.map(Double.init)))
+                    detail("Compressed", Format.bytes(d?.compressedBytes.map { Double($0) }))
+                    detail("Swap used", Format.bytes(d?.swapUsedBytes.map { Double($0) }))
                     detail("Paging in", Format.rate(monitor.reading?.memory.pageIns))
                 }
             }
