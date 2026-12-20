@@ -158,6 +158,14 @@ final class Monitor {
     /// The local Diagnostics member of `role`, as Diagnostics names its URL.
     func probe(_ role: Role) -> Probe? { defaults.diagnostics.members.first { $0.role == role }?.entry.url }
 
+    /// Where Sign in sends the browser: the Captive-portal member's URL, even with the member
+    /// off, which a portal intercepts with its sign-in page (spec rules/verdict.md, Captive
+    /// Portal). Nil unless it is plain web.
+    var signInURL: URL? {
+        guard let probe = probe(.captivePortal), probe.scheme == .http || probe.scheme == .https else { return nil }
+        return URL(string: probe.url)
+    }
+
     private func apply(_ state: PathState) {
         route = state
         followedAdapter = state.route.interfaceName

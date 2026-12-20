@@ -34,7 +34,7 @@ struct PanelView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            VerdictBanner(findings: monitor.findings)
+            VerdictBanner(findings: monitor.findings, signIn: monitor.signInURL)
             if let version = updates.available {
                 UpdateOffer(version: version) { updates.check() }
             }
@@ -128,6 +128,8 @@ struct Sparkline: View {
 
 struct VerdictBanner: View {
     let findings: [Finding]
+    /// Opened by Sign in, shown with a Captive Portal Finding (spec rules/verdict.md).
+    let signIn: URL?
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -140,12 +142,32 @@ struct VerdictBanner: View {
                     .foregroundStyle(palette.severity(f.severity))
                     .font(i == 0 ? .headline : .subheadline)
             }
+            SignInButton(findings: findings, url: signIn, tint: findings.first.map { palette.severity($0.severity) })
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             (findings.first.map { palette.severity($0.severity) } ?? palette.textWeak).opacity(0.12),
             in: .rect(cornerRadius: palette.style.cornerRadius))
+    }
+}
+
+/// Sign in, with a Captive Portal Finding: opens the portal's sign-in page in the default
+/// browser, which the portal shows for the plain-HTTP URL (spec rules/verdict.md).
+struct SignInButton: View {
+    let findings: [Finding]
+    let url: URL?
+    var tint: Color?
+
+    var body: some View {
+        if let url, findings.contains(where: { $0.domain == .captivePortal }) {
+            Link(destination: url) {
+                Label("Sign in", systemImage: "arrow.up.forward.app").fontWeight(.semibold)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(tint)
+            .help("Open the network's sign-in page in your browser")
+        }
     }
 }
 
