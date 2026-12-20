@@ -54,9 +54,17 @@ struct OverviewTab: View {
             Text(s.rawValue).font(.caption.weight(.semibold)).foregroundStyle(palette.section(s.name))
             Text(s == .network ? Format.rate((monitor.reading?.net.down ?? 0) + (monitor.reading?.net.up ?? 0)) : headline(s))
                 .font(.callout.weight(.semibold)).monospacedDigit()
-                .foregroundStyle(s == .network ? palette.text : palette.level(s.name, monitor.share(s)))
+                .foregroundStyle(tileColor(s))
                 .lineLimit(1).minimumScaleFactor(0.7)
             Sparkline(values: monitor.history[s] ?? [], section: s.name, capacity: 30).frame(height: 22)
+        }
+    }
+
+    private func tileColor(_ s: Monitor.Section) -> Color {
+        switch s {
+        case .network: palette.text
+        case .memory: palette.color(palette.memoryToken(monitor.reading?.memory.pressure, share: monitor.share(s)))
+        default: palette.level(s.name, monitor.share(s))
         }
     }
 

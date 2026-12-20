@@ -91,7 +91,8 @@ enum ScreenshotRun {
     private static func meters(monitor: Monitor, appearance: Appearance, to url: URL) {
         let dark = appearance == .dark
         UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
-        let image = StatusBar.meters(monitor.history, palette: ThemeStore.shared.palette(dark: dark))
+        let image = StatusBar.meters(
+            monitor.history, pressure: monitor.reading?.memory.pressure, palette: ThemeStore.shared.palette(dark: dark))
         let pad = 8.0
         let bar = 24.0
         let scale = 4.0

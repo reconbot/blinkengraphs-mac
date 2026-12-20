@@ -187,13 +187,18 @@ private struct Footer: View {
 
 enum Format {
     static func percent(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))%" } ?? "–" }
+    /// 1000-based, to three figures, as `412 MB` and `1.6 GB`, so a column of sizes reads alike
+    /// and matches Windows.
     static func bytes(_ v: Double?) -> String {
         guard let v else { return "–" }
-        return Int64(v).formatted(.byteCount(style: .memory))
+        let units: [(Double, String)] = [(1e9, "GB"), (1e6, "MB"), (1e3, "KB")]
+        guard let u = units.first(where: { v >= $0.0 }) else { return "\(Int(v)) B" }
+        let x = v / u.0
+        return x >= 99.95 ? "\(Int(x.rounded())) \(u.1)" : "\((x * 10).rounded() / 10) \(u.1)"
     }
     static func rate(_ bps: Double?) -> String {
         guard let b = bps else { return "–" }
-        return Int64(b).formatted(.byteCount(style: .decimal)) + "/s"
+        return bytes(b) + "/s"
     }
     static func ms(_ v: Double) -> String { "\(Int(v.rounded())) ms" }
 }
