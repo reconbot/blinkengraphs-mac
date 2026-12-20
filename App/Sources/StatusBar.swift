@@ -50,12 +50,15 @@ final class StatusBar: NSObject {
 
     private func redraw() {
         let dark = item.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        item.button?.image = Self.meters(monitor.history, palette: ThemeStore.shared.palette(dark: dark))
+        item.button?.image = Self.meters(
+            monitor.history, pressure: monitor.reading?.memory.pressure, palette: ThemeStore.shared.palette(dark: dark))
         item.button?.toolTip = monitor.findings.first?.headline
     }
 
     /// Every Section's Meter side by side, as the menu bar shows them; CI screenshots draw the same.
-    static func meters(_ history: [Monitor.Section: [Double]], palette: Palette) -> NSImage {
+    static func meters(
+        _ history: [Monitor.Section: [Double]], pressure: ProbeDetails.Pressure?, palette: Palette
+    ) -> NSImage {
         let sections = Monitor.Section.allCases
         let meterWidth = Double(Self.columns) * Self.columnWidth
         let size = NSSize(width: Double(sections.count) * meterWidth + Double(sections.count - 1) * Self.gap, height: Self.height)
@@ -67,12 +70,27 @@ final class StatusBar: NSObject {
                 // Newest at the right edge.
                 for (j, value) in history[section, default: []].suffix(Self.columns).reversed().enumerated() {
                     let lost = value == Monitor.lost
-                    palette.tokens.ns(lost ? "color.loss" : section.token).setFill()
+                    palette.tokens.ns(lost ? "color.loss" : Self.token(section, value, pressure: pressure, palette: palette))
+                        .setFill()
                     let h = max(1, min(value, 1) * Self.height)
                     NSRect(x: x0 + meterWidth - Double(j + 1) * Self.columnWidth, y: 0, width: Self.columnWidth, height: h).fill()
                 }
             }
             return true
+        }
+    }
+}
+
+extension StatusBar {
+    /// A column's color: warn, then crit, past the Meter thresholds, as Windows' Meters do; the
+    /// Network Meter stays in its own color, since a full link isn't a fault.
+    static func token(_ section: Monitor.Section, _ value: Double, pressure: ProbeDetails.Pressure?, palette: Palette)
+        -> String
+    {
+        switch section {
+        case .network: section.token
+        case .memory: palette.memoryToken(pressure, share: value)
+        default: palette.levelToken(section.name, value)
         }
     }
 }

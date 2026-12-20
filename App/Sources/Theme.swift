@@ -53,8 +53,21 @@ struct Palette: Sendable {
     var meterCrit: Double { tokens.number("threshold.meter-crit") ?? 0.85 }
 
     /// The level color of a 0–1 reading: the Section's own until warn.
-    func level(_ section: String, _ share: Double) -> Color {
-        share >= meterCrit ? severity(.crit) : share >= meterWarn ? severity(.warn) : self.section(section)
+    func level(_ section: String, _ share: Double) -> Color { color(levelToken(section, share)) }
+
+    func levelToken(_ section: String, _ share: Double) -> String {
+        share >= meterCrit ? Severity.crit.token : share >= meterWarn ? Severity.warn.token : "color.section.\(section)"
+    }
+
+    /// Memory's color is the OS's Memory Pressure level, the judgment System's card names beside
+    /// it, not a share of RAM (spec CONTEXT.md, "Memory Pressure"); without one, the share's level.
+    func memoryToken(_ pressure: ProbeDetails.Pressure?, share: Double) -> String {
+        switch pressure {
+        case .critical: Severity.crit.token
+        case .warn: Severity.warn.token
+        case .normal: "color.section.memory"
+        case nil: levelToken("memory", share)
+        }
     }
 
     func dash(_ section: String) -> [CGFloat] {

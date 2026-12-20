@@ -302,6 +302,13 @@ final class Monitor {
             r.net.down = f.down[i] * fullNet
             r.net.up = f.up[i] * fullNet
             r.memory.pressure = f.memory[i] > 0.9 ? .critical : f.memory[i] > 0.75 ? .warn : .normal
+            // System's details, scaled as Windows' fixtures scale them, so no card reads "–".
+            r.memory.pageIns = f.memory[i] > 0.8 ? 5_734_400 : 81_920
+            r.detail.cores = (0..<8).map { min(100, f.cpu[i] * 100 * (0.6 + 0.1 * Double($0))) }
+            r.detail.compressedBytes = UInt64(f.memory[i] * 2e9)
+            r.detail.swapUsedBytes = f.memory[i] > 0.8 ? 512_000_000 : 0
+            r.detail.diskRead = f.disk[i] * 80e6
+            r.detail.diskWrite = f.disk[i] * 30e6
             let t = end - Double(n - 1 - i) * f.intervalS
             for (role, series, value) in Self.series(r) {
                 if let probe = probe(role), let value { measurements.recordLocal(probe, series: series, value: value, at: t) }
