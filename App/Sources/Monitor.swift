@@ -330,6 +330,8 @@ final class Monitor {
         }
         measurements.setUploadPeak(fullNet)
         measurements.setPublicAddress(.init(state: .single, address: "203.0.113.24"), family: .ipv4, lookedUpOn: link)
+        // Documentation addresses (RFC 3849), as the IPv6 Probes that reply imply an IPv6 path.
+        measurements.setPublicAddress(.init(state: .single, address: "2001:db8::24"), family: .ipv6, lookedUpOn: link)
         measurements.advance(now: end)
         let shot = measurements.snapshot(now: end)
         fixture = measurements
@@ -379,6 +381,17 @@ final class Monitor {
         }
         if let trace = member("trace://1.1.1.1") {
             m.recordSweep(hops, probe: trace, sentOn: link, start: t, end: t + 0.5)
+        }
+        let path6 = ["fd00::1", "2001:db8:100::1", "2001:db8:200::1", "2001:db8:300::1", "2606:4700:4700::1111"]
+        let hops6 = path6.enumerated().map { n, addr in
+            let share = Double(n + 1) / Double(path6.count)
+            let lost = n >= 2 && rtt == nil
+            return HopResult(
+                ttl: n + 1, addr: addr, rttMs: lost ? nil : (rtt ?? 30) * share + 2.5 + random.next(),
+                reached: n + 1 == path6.count)
+        }
+        if let trace = member("trace://[2606:4700:4700::1111]") {
+            m.recordSweep(hops6, probe: trace, sentOn: link, start: t, end: t + 0.5)
         }
     }
 
