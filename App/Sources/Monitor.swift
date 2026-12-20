@@ -140,6 +140,9 @@ final class Monitor {
     /// The network Probes as the Panel shows them: labels, order and colour slots.
     var layout: ProbeLayout { ProbeLayout(engine.schedule) }
 
+    /// The History the Network window reads: the fixture's while one is shown.
+    var networkHistory: History { fixture?.history ?? engine.history }
+
     /// The engine's latest refresh; nil while a fixture is shown, which carries no network Probes.
     var network: Measurements.Snapshot? { fixture == nil ? engine.snapshot : fixtureShot }
 
@@ -332,6 +335,11 @@ final class Monitor {
         fixture = measurements
         fixtureShot = shot
         fixtureLink = link
+        var state = PathState()
+        state.route = RoutePath(
+            satisfied: true, link: link, interfaceName: name, gateway: link.gateway, ipv4: true, ipv6: true)
+        state.kind = kind
+        route = state
         // The rules' own Findings: Settling needs time the fixture doesn't run.
         shown = shot.findings
         processes = rows
