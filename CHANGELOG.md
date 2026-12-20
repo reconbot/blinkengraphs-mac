@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.0.2...v1.1.0) (2026-12-20)
+
+
+### Features
+
+* Sign in button on a Captive Portal Finding ([#30](https://github.com/reconbot/blinkengraphs-mac/issues/30)) ([1732805](https://github.com/reconbot/blinkengraphs-mac/commit/17328058bab0b6b7aafce0331af96ea58ea2ba63))
+
 ## [1.0.2](https://github.com/reconbot/blinkengraphs-mac/compare/v1.0.1...v1.0.2) (2026-12-20)
 
 
