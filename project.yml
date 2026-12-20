@@ -29,6 +29,7 @@ targets:
     sources:
       - App/Sources
       - Shared
+      - App/Assets.xcassets
       # Bundled from the pinned spec so defaults and colors match every platform.
       - path: spec/defaults.json
         buildPhase: resources
@@ -45,6 +46,15 @@ targets:
         buildPhase: resources
       - path: spec/.release-please-manifest.json
         buildPhase: resources
+    preBuildScripts:
+      - name: Render app icon from the spec
+        # A clean environment, as iOS runs it: swift as a script needs no build settings.
+        script: /usr/bin/env -i PATH=/usr/bin:/bin HOME="$HOME" DEVELOPER_DIR="$DEVELOPER_DIR" xcrun --sdk macosx swift "$SRCROOT/scripts/render-icon.swift" "$SRCROOT/spec/brand/icon.svg" "$SRCROOT/App/Assets.xcassets/AppIcon.appiconset"
+        inputFiles:
+          - $(SRCROOT)/spec/brand/icon.svg
+          - $(SRCROOT)/scripts/render-icon.swift
+        outputFiles:
+          - $(SRCROOT)/App/Assets.xcassets/AppIcon.appiconset/icon-1024.png
     dependencies:
       - package: BlinkengraphsKit
         product: BlinkengraphsCore
@@ -86,6 +96,9 @@ targets:
         ENABLE_APP_SANDBOX: NO
         # Notarization needs the hardened runtime; turn it on with signing (docs/adr/0002).
         ENABLE_HARDENED_RUNTIME: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The icon render writes into the asset catalog, outside the script sandbox.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
   blinkengraphs-cli:
     type: tool
     platform: macOS

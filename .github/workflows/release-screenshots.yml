@@ -1,0 +1,93 @@
+name: release-screenshots
+# release.yml calls this after publishing: a release created with GITHUB_TOKEN fires no
+# `release` event (https://docs.github.com/en/actions/using-workflows/triggering-a-workflow#triggering-a-workflow-from-a-workflow).
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      optional:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to annotate
+        required: true
+
+concurrency:
+  group: release-screenshots-${{ inputs.tag }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Append screenshots for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          OPTIONAL: ${{ inputs.optional }}
+        run: |
+          # screenshots.yml skips release-please's release commits, which change only the version
+          # and changelog, so a release shows its nearest other ancestor: the code it releases.
+          sha=$(gh api "repos/$GH_REPO/commits?sha=$TAG&per_page=10" \
+            --jq '[.[] | select(.commit.message | startswith("chore(main): release ") | not)][0].sha')
+          if [ -z "$sha" ] || [ "$sha" = null ]; then
+            echo "::error::no rendered commit among $TAG's last 10"
+            exit 1
+          fi
+          # The screenshots workflow publishes there separately and may still be running;
+          # wait up to 15 minutes for the Panel's, then show whatever is there.
+          for i in $(seq 90); do
+            gh api "repos/$GH_REPO/contents/$sha?ref=ci-screenshots" \
+              --jq '[.[].name | select(endswith(".png"))]' > names.json 2>/dev/null || echo '[]' > names.json
+            jq -e 'any(startswith("panel-"))' names.json >/dev/null && break
+            # Stop waiting once no screenshots run for the commit is still going.
+            if [ "$i" -gt 6 ]; then
+              running=$(gh api "repos/$GH_REPO/actions/workflows/screenshots.yml/runs?head_sha=$sha" \
+                --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)
+              [ "$running" = 0 ] && break
+            fi
+            sleep 10
+          done
+          if [ "$(jq length names.json)" = 0 ]; then
+            if [ "$OPTIONAL" = true ]; then
+              echo "No screenshots were rendered for $sha; the notes stay as they are."
+              exit 0
+            fi
+            echo "::error::no screenshots on ci-screenshots for $sha"
+            exit 1
+          fi
+          gh release view "$TAG" --json body --jq .body > body.md
+          # Every screenshot of the commit, grouped by kind; a re-run replaces the section.
+          python3 - "$sha" > notes.md <<'PY'
+          import json, os, sys
+          sha = sys.argv[1]
+          raw = f"https://raw.githubusercontent.com/{os.environ['GH_REPO']}/ci-screenshots/{sha}"
+          body = open("body.md").read().split("<!-- screenshots -->")[0].rstrip()
+          names = sorted(json.load(open("names.json")))
+          caption = lambda n, prefix: n.removeprefix(prefix).removesuffix(".png").replace("-", " ")
+          out = [body, "", "<!-- screenshots -->", "## Screenshots", "",
+                 f"Rendered by CI from fixture data at `{sha[:7]}`.", ""]
+          def grid(title, prefix, width):
+              shots = [n for n in names if n.startswith(prefix)]
+              if not shots:
+                  return []
+              cell = lambda n: f'<td align="center" valign="top"><img src="{raw}/{n}" width="{width}"><br><sub>{caption(n, prefix)}</sub></td>'
+              rows = [["<tr>", *map(cell, shots[i:i + 3]), "</tr>"] for i in range(0, len(shots), 3)]
+              return [f"### {title}", "", "<table>", *[c for r in rows for c in r], "</table>", ""]
+          out += grid("Menu bar Meters", "meters-", 260)
+          out += grid("Panel", "panel-", 260)
+          out += grid("Network window", "network-window-", 260)
+          rest = [n for n in names if not n.startswith(("meters-", "panel-", "network-window-"))]
+          for n in rest:
+              out += [f"### {caption(n, '').capitalize()}", "", f"![{n}]({raw}/{n})", ""]
+          print("\n".join(out))
+          PY
+          gh release edit "$TAG" --notes-file notes.md
