@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/reconbot/blinkengraphs-mac/compare/v1.0.1...v1.0.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* Network window cards keep colors of their own; offline and sign-in states read plainly ([#28](https://github.com/reconbot/blinkengraphs-mac/issues/28)) ([4b5c09f](https://github.com/reconbot/blinkengraphs-mac/commit/4b5c09f3f84616b0f41452d93075aa3bc1966958))
+
 ## [1.0.1](https://github.com/reconbot/blinkengraphs-mac/compare/v1.0.0...v1.0.1) (2026-12-20)
 
 
