@@ -13,6 +13,8 @@ extension NetworkWindow {
         let off: Bool
         /// The Link the Verdict speaks for: the default route.
         let link: String?
+        /// Opened by Sign in, shown with a Captive Portal Finding (spec rules/verdict.md).
+        let signIn: URL?
         @Environment(\.palette) private var palette
         @Environment(\.colorScheme) private var scheme
 
@@ -21,30 +23,34 @@ extension NetworkWindow {
             let rest = findings.filter { $0 != lead }
             let tint = off ? palette.textWeak : palette.severity(lead?.severity ?? .ok)
             let radius = palette.cardRadius + 2
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: off ? "pause.circle" : icon(lead?.severity ?? .ok))
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(tint)
-                        .symbolEffect(.pulse, isActive: lead?.severity == .crit)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(
-                            [link, lead.map { $0.domain == .clear ? "Verdict" : domainName($0.domain) } ?? "Verdict"]
-                                .compactMap { $0 }.joined(separator: " · ")
-                        )
-                        .font(.caption.weight(.semibold)).textCase(.uppercase).tracking(0.8)
-                        .foregroundStyle(tint)
-                        Text(off ? "Diagnostics off" : lead?.headline ?? "Measuring…")
-                            .font(.system(.title3, design: palette.design, weight: .semibold))
-                            .foregroundStyle(palette.text)
-                            .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: off ? "pause.circle" : icon(lead?.severity ?? .ok))
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(tint)
+                            .symbolEffect(.pulse, isActive: lead?.severity == .crit)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(
+                                [link, lead.map { $0.domain == .clear ? "Verdict" : domainName($0.domain) } ?? "Verdict"]
+                                    .compactMap { $0 }.joined(separator: " · ")
+                            )
+                            .font(.caption.weight(.semibold)).textCase(.uppercase).tracking(0.8)
+                            .foregroundStyle(tint)
+                            Text(off ? "Diagnostics off" : lead?.headline ?? "Measuring…")
+                                .font(.system(.title3, design: palette.design, weight: .semibold))
+                                .foregroundStyle(palette.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    ForEach(Array(rest.enumerated()), id: \.offset) { _, f in
+                        Label(f.headline, systemImage: icon(f.severity))
+                            .font(.subheadline)
+                            .foregroundStyle(palette.severity(f.severity))
                     }
                 }
-                ForEach(Array(rest.enumerated()), id: \.offset) { _, f in
-                    Label(f.headline, systemImage: icon(f.severity))
-                        .font(.subheadline)
-                        .foregroundStyle(palette.severity(f.severity))
-                }
+                .accessibilityElement(children: .combine)
+                if !off { SignInButton(findings: findings, url: signIn, tint: tint) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -63,7 +69,6 @@ extension NetworkWindow {
             )
             .shadow(color: tint.opacity(scheme == .dark ? 0.35 : 0.15), radius: 18, y: 4)
             .animation(.smooth, value: lead)
-            .accessibilityElement(children: .combine)
         }
 
         private func domainName(_ d: FaultDomain) -> String {

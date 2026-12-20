@@ -68,7 +68,8 @@ enum NetworkWindow {
                 VStack(alignment: .leading, spacing: 14) {
                     VerdictBanner(
                         findings: networkFindings(dashboard), off: dashboard.diagnosticsOff,
-                        link: dashboard.path.satisfied ? monitor.path.kind ?? dashboard.path.link.kindName : nil)
+                        link: dashboard.path.satisfied ? monitor.path.kind ?? dashboard.path.link.kindName : nil,
+                        signIn: monitor.signInURL)
                     ConnectionChips(path: dashboard.path)
                     if dashboard.links.count > 1 {
                         NetworksCard(dashboard: dashboard, selected: shownLink ?? dashboard.path.link, compare: compare) { link in
