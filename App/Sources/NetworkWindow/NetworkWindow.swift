@@ -94,6 +94,7 @@ enum NetworkWindow {
                     Footer()
                 }
                 .padding(16)
+                .graphTips()
             }
             .background(palette.background)
             .tint(palette.color("color.section.network"))

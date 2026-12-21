@@ -220,6 +220,16 @@ extension NetworkWindow {
             }
             .accessibilityElement()
             .accessibilityLabel("Latency over \(label == "All" ? "all history" : "the last \(label)")")
+            .overlay {
+                GraphHoverLayer(
+                    lines: series.map { .init(name: $0.label, color: $0.color, points: $0.points) },
+                    plot: {
+                        CGRect(
+                            x: ChartFrame.leading, y: 4, width: max(1, $0.width - ChartFrame.leading),
+                            height: max(1, $0.height - ChartFrame.bottom - 4))
+                    },
+                    edge: { animate ? max(Date().timeIntervalSince1970, now) : now }, span: span, yMax: yMax)
+            }
         }
 
         private var lines: [ChartLine] {
@@ -638,6 +648,11 @@ extension NetworkWindow {
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
             .accessibilityHidden(true)
+            .overlay {
+                GraphHoverLayer(
+                    lines: [.init(name: series.label, color: series.color, points: series.points)],
+                    edge: { series.now }, span: series.span, yMax: top)
+            }
         }
     }
 
