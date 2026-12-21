@@ -85,7 +85,8 @@ jobs:
           out += grid("Menu bar Meters", "meters-", 260)
           out += grid("Panel", "panel-", 260)
           out += grid("Network window", "network-window-", 260)
-          rest = [n for n in names if not n.startswith(("meters-", "panel-", "network-window-"))]
+          out += grid("Graph hover", "hover-", 260)
+          rest = [n for n in names if not n.startswith(("meters-", "panel-", "network-window-", "hover-"))]
           for n in rest:
               out += [f"### {caption(n, '').capitalize()}", "", f"![{n}]({raw}/{n})", ""]
           print("\n".join(out))

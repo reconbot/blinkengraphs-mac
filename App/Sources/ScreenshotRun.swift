@@ -39,6 +39,7 @@ enum ScreenshotRun {
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         var index =
             "| Scenario | Menu bar | Overview | System | Network | Network window |\n|---|---|---|---|---|---|\n"
+        var hovers: [String] = []
         for file in files {
             // A scenario that doesn't decode fails the run, rather than leaving a row out unseen.
             let fixture: Fixture
@@ -72,6 +73,21 @@ enum ScreenshotRun {
                 if appearance == .dark { cells.append("![\(fixture.caption), Network window](\(name))") }
             }
             index += "| \(fixture.caption) | " + cells.joined(separator: " | ") + " |\n"
+            // CI has no pointer, so the hover readout is shown at a fixed spot on every graph.
+            for tab in [PanelTab.system, .network] {
+                let name = "hover-\(fixture.name)-\(tab.rawValue.lowercased()).png"
+                render(monitor: monitor, tab: tab, appearance: .dark, hover: 0.7, to: out.appendingPathComponent(name))
+                hovers.append("![\(fixture.caption), \(tab.rawValue), hovered](\(name))")
+            }
+            let name = "hover-\(fixture.name)-network-window.png"
+            render(
+                Themed { NetworkWindow.Screen(monitor: monitor) }.environment(\.graphHoverPreview, 0.7),
+                size: NSSize(width: 560, height: 1900), appearance: .dark, to: out.appendingPathComponent(name))
+            hovers.append("![\(fixture.caption), Network window, hovered](\(name))")
+        }
+        index += "\n| Hovered: System | Network | Network window |\n|---|---|---|\n"
+        for row in stride(from: 0, to: hovers.count, by: 3) {
+            index += "| " + hovers[row..<min(row + 3, hovers.count)].joined(separator: " | ") + " |\n"
         }
         // Settings and the app icon read no scenario, so each renders once.
         let monitor = Monitor()
@@ -89,10 +105,13 @@ enum ScreenshotRun {
     }
 
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
-    private static func render(monitor: Monitor, tab: PanelTab, appearance: Appearance, to url: URL) {
+    private static func render(
+        monitor: Monitor, tab: PanelTab, appearance: Appearance, hover: Double? = nil, to url: URL
+    ) {
         render(
-            Themed { PanelView(monitor: monitor, updates: Updates(offline: true), selection: PanelSelection(tab)) }, size: nil,
-            appearance: appearance, to: url)
+            Themed { PanelView(monitor: monitor, updates: Updates(offline: true), selection: PanelSelection(tab)) }
+                .environment(\.graphHoverPreview, hover),
+            size: nil, appearance: appearance, to: url)
     }
 
     /// `size` nil fits the view; the Network window scrolls, so it takes a tall fixed one.

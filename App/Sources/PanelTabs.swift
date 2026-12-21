@@ -163,12 +163,12 @@ struct SystemTab: View {
             HStack(alignment: .top, spacing: 8) {
                 Card {
                     header(.cpu)
-                    graph(.cpu, "busy", "cpu")
+                    graph(.cpu, "busy", "cpu", name: "CPU")
                     Cores(busy: d?.cores ?? [])
                 }
                 Card {
                     header(.memory)
-                    graph(.memory, "commit", "memory")
+                    graph(.memory, "commit", "memory", name: "Memory")
                     detail("Compressed", Format.bytes(d?.compressedBytes.map { Double($0) }))
                     detail("Swap used", Format.bytes(d?.swapUsedBytes.map { Double($0) }))
                     detail("Paging in", Format.rate(monitor.reading?.memory.pageIns))
@@ -176,7 +176,7 @@ struct SystemTab: View {
             }
             Card {
                 header(.disk)
-                graph(.disk, "busy", "disk")
+                graph(.disk, "busy", "disk", name: "Disk")
                 HStack {
                     detail("Read", Format.rate(d?.diskRead))
                     detail("Write", Format.rate(d?.diskWrite))
@@ -187,9 +187,9 @@ struct SystemTab: View {
     }
 
     /// A percentage series from History over the chosen range.
-    private func graph(_ role: Role, _ series: String, _ section: String) -> some View {
+    private func graph(_ role: Role, _ series: String, _ section: String, name: String) -> some View {
         let points = monitor.probe(role).map { monitor.graph($0, series: series, range: range) } ?? []
-        return HistoryGraph(lines: [.init(points: points, section: section)], top: 100).frame(height: 44)
+        return HistoryGraph(lines: [.init(name: name, points: points, section: section)], top: 100).frame(height: 44)
     }
 
     private func header(_ s: Monitor.Section) -> some View {
@@ -350,7 +350,9 @@ extension NetworkTab {
         let down = probe.map { monitor.graph($0, series: "down", range: range) } ?? []
         let up = probe.map { monitor.graph($0, series: "up", range: range) } ?? []
         let top = GraphScale.niceCeiling((down + up).compactMap(\.value).max() ?? 1)
-        return HistoryGraph(lines: [.init(points: down, section: "network"), .init(points: up, section: "upload")], top: top)
+        return HistoryGraph(
+            lines: [.init(name: "Down", points: down, section: "network"), .init(name: "Up", points: up, section: "upload")],
+            top: top, format: { Format.rate($0) })
     }
 }
 
@@ -367,10 +369,12 @@ struct LatencyCard: View {
         Card {
             CardHeader(title: "Latency", color: palette.section("latency"))
             let lines = layout.graphed.map {
-                HistoryGraph.Line(points: monitor.latency($0.probe, range: range), section: Palette.seriesSection($0.slot))
+                HistoryGraph.Line(
+                    name: Self.name($0), points: monitor.latency($0.probe, range: range),
+                    section: Palette.seriesSection($0.slot))
             }
             let top = GraphScale.niceCeiling(lines.flatMap(\.points).compactMap(\.value).max() ?? 1)
-            HistoryGraph(lines: lines, top: top).frame(height: 70)
+            HistoryGraph(lines: lines, top: top, format: Format.ms).frame(height: 70)
             ForEach(layout.cards) { entry in
                 HStack(spacing: 6) {
                     Circle().fill(palette.section(Palette.seriesSection(entry.slot))).frame(width: 6, height: 6)

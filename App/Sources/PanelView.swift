@@ -49,6 +49,7 @@ struct PanelView: View {
         }
         .padding(12)
         .frame(width: Self.width)
+        .graphTips()
         .background(palette.background)
         .foregroundStyle(palette.text)
     }
@@ -275,20 +276,29 @@ extension Monitor {
 /// where nothing was measured, each value over `top`.
 struct HistoryGraph: View {
     struct Line {
+        var name: String
         var points: [GraphPoint]
         var section: String
     }
 
     let lines: [Line]
     let top: Double
+    /// A value as the tooltip writes it.
+    var format: (Double) -> String = { Format.percent($0) }
+    @State private var hover: CGPoint?
+    @Environment(\.graphHoverPreview) private var preview
     @Environment(\.palette) private var palette
 
     var body: some View {
         GeometryReader { geo in
+            let pointer = hover ?? preview.map { CGPoint(x: geo.size.width * $0, y: geo.size.height / 2) }
             let all = lines.flatMap(\.points)
             let start = Double(all.map(\.at).min() ?? 0)
             let end = Double(all.map { $0.at + $0.width }.max() ?? 1)
             let span = max(end - start, 1)
+            // A bucket's vertex is drawn at its middle.
+            let x = { (p: GraphPoint) in (Double(p.at) + Double(p.width) / 2 - start) / span * geo.size.width }
+            let y = { (v: Double) in geo.size.height * (1 - min(max(v / max(self.top, 1e-9), 0), 1)) }
             ZStack {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     let color = palette.section(line.section)
@@ -299,9 +309,7 @@ struct HistoryGraph: View {
                                 drawing = false
                                 continue
                             }
-                            let xy = CGPoint(
-                                x: (Double(point.at) + Double(point.width) / 2 - start) / span * geo.size.width,
-                                y: geo.size.height * (1 - min(max(v / max(top, 1e-9), 0), 1)))
+                            let xy = CGPoint(x: x(point), y: y(v))
                             if drawing { p.addLine(to: xy) } else { p.move(to: xy) }
                             drawing = true
                         }
@@ -311,6 +319,43 @@ struct HistoryGraph: View {
                         style: StrokeStyle(lineWidth: palette.style.lineWidth, lineJoin: .round, dash: palette.dash(line.section))
                     )
                 }
+                // Where the tooltip reads: a guide at the hovered bucket and a dot on each line's value.
+                if let pointer, !all.isEmpty {
+                    let t = start + Double(pointer.x / geo.size.width) * span
+                    let buckets = lines.map { GraphReadout.bucket($0.points, at: t) }
+                    if let at = buckets.compactMap({ $0 }).first {
+                        Path { p in
+                            p.move(to: CGPoint(x: x(at), y: 0))
+                            p.addLine(to: CGPoint(x: x(at), y: geo.size.height))
+                        }
+                        .stroke(palette.textWeak, lineWidth: 1)
+                        ForEach(Array(zip(lines, buckets).enumerated()), id: \.offset) { _, pair in
+                            if let b = pair.1, b.state != .paused, let v = b.value {
+                                Circle().fill(palette.section(pair.0.section)).frame(width: 7, height: 7)
+                                    .position(x: x(b), y: y(v))
+                            }
+                        }
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let p): hover = p
+                case .ended: hover = nil
+                }
+            }
+            .anchorPreference(key: GraphTipKey.self, value: .point(pointer ?? .zero)) { anchor in
+                guard let pointer, !all.isEmpty else { return nil }
+                let t = start + Double(pointer.x / geo.size.width) * span
+                guard lines.contains(where: { GraphReadout.bucket($0.points, at: t) != nil }) else { return nil }
+                let rows = lines.map {
+                    GraphReadout.Row(
+                        name: $0.name, color: palette.section($0.section),
+                        text: GraphReadout.text(GraphReadout.bucket($0.points, at: t), format: format))
+                }
+                let when = GraphReadout.ago(Date().timeIntervalSince1970 - t)
+                return GraphTip(readout: GraphReadout(when: when, rows: rows), pointer: anchor)
             }
         }
         .background(palette.cardEdge.opacity(0.25), in: .rect(cornerRadius: 3))
