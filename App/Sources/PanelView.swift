@@ -16,7 +16,12 @@ enum PanelTab: String, CaseIterable, Identifiable {
 @MainActor @Observable
 final class PanelSelection {
     var tab: PanelTab
-    init(_ tab: PanelTab = .overview) { self.tab = tab }
+    /// The Verdict's rule walk is unfolded under it.
+    var walkOpen: Bool
+    init(_ tab: PanelTab = .overview, walkOpen: Bool = false) {
+        self.tab = tab
+        self.walkOpen = walkOpen
+    }
 }
 
 /// The Panel: the Verdict above every tab, then the chosen tab.
@@ -35,7 +40,13 @@ struct PanelView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            VerdictBanner(findings: monitor.findings, signIn: monitor.signInURL)
+            VerdictBanner(
+                findings: monitor.findings, signIn: monitor.signInURL,
+                walkOpen: selection.tab == .settings ? nil : $selection.walkOpen)
+            // Under the Verdict and over the tab, so the range picker below reads as the graphs'.
+            if selection.walkOpen, selection.tab != .settings, let walk = monitor.network?.walk, !walk.isEmpty {
+                RuleWalk(monitor: monitor, steps: walk)
+            }
             if let version = updates.available {
                 UpdateOffer(version: version) { updates.check() }
             }
@@ -132,6 +143,8 @@ struct VerdictBanner: View {
     let findings: [Finding]
     /// Opened by Sign in, shown with a Captive Portal Finding (spec rules/verdict.md).
     let signIn: URL?
+    /// Whether the rule walk is unfolded; nil where it isn't offered, as on Settings.
+    var walkOpen: Binding<Bool>?
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -140,9 +153,22 @@ struct VerdictBanner: View {
                 Label("Diagnostics are off", systemImage: "pause.circle").foregroundStyle(palette.textWeak)
             }
             ForEach(Array(findings.enumerated()), id: \.offset) { i, f in
-                Label(f.headline, systemImage: f.severity == .ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(palette.severity(f.severity))
-                    .font(i == 0 ? .headline : .subheadline)
+                HStack(alignment: .firstTextBaseline) {
+                    Label(f.headline, systemImage: f.severity == .ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(palette.severity(f.severity))
+                        .font(i == 0 ? .headline : .subheadline)
+                    if i == 0, let walkOpen {
+                        Spacer()
+                        Button {
+                            walkOpen.wrappedValue.toggle()
+                        } label: {
+                            Image(systemName: walkOpen.wrappedValue ? "chevron.up" : "chevron.down")
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(palette.textWeak)
+                        .help(walkOpen.wrappedValue ? "Hide the rules" : "Show the rules the Verdict checked")
+                    }
+                }
             }
             SignInButton(findings: findings, url: signIn, tint: findings.first.map { palette.severity($0.severity) })
         }

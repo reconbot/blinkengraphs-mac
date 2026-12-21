@@ -38,7 +38,7 @@ enum ScreenshotRun {
         let files = ((try? FileManager.default.contentsOfDirectory(at: scenarios, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         var index =
-            "| Scenario | Menu bar | Overview | System | Network | Network window |\n|---|---|---|---|---|---|\n"
+            "| Scenario | Menu bar | Overview | System | Network | Network window | Rules |\n|---|---|---|---|---|---|---|\n"
         var hovers: [String] = []
         for file in files {
             // A scenario that doesn't decode fails the run, rather than leaving a row out unseen.
@@ -72,6 +72,9 @@ enum ScreenshotRun {
                     appearance: appearance, to: out.appendingPathComponent(name))
                 if appearance == .dark { cells.append("![\(fixture.caption), Network window](\(name))") }
             }
+            let rules = "panel-\(fixture.name)-rules.png"
+            render(monitor: monitor, tab: .network, appearance: .dark, walkOpen: true, to: out.appendingPathComponent(rules))
+            cells.append("![\(fixture.caption), Network with the rules open](\(rules))")
             index += "| \(fixture.caption) | " + cells.joined(separator: " | ") + " |\n"
             // CI has no pointer, so the hover readout is shown at a fixed spot on every graph.
             for tab in [PanelTab.system, .network] {
@@ -106,11 +109,14 @@ enum ScreenshotRun {
 
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
     private static func render(
-        monitor: Monitor, tab: PanelTab, appearance: Appearance, hover: Double? = nil, to url: URL
+        monitor: Monitor, tab: PanelTab, appearance: Appearance, hover: Double? = nil, walkOpen: Bool = false, to url: URL
     ) {
         render(
-            Themed { PanelView(monitor: monitor, updates: Updates(offline: true), selection: PanelSelection(tab)) }
-                .environment(\.graphHoverPreview, hover),
+            Themed {
+                PanelView(
+                    monitor: monitor, updates: Updates(offline: true), selection: PanelSelection(tab, walkOpen: walkOpen))
+            }
+            .environment(\.graphHoverPreview, hover),
             size: nil, appearance: appearance, to: url)
     }
 
