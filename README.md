@@ -58,7 +58,7 @@ scripts/kit-vectors.sh                  # the shared core against this app's spe
 
 ## Scope
 
-- Meters in the menu bar (`NSStatusItem`): CPU, memory pressure, network, disk, latency.
+- Meters in the menu bar (`NSStatusItem`): CPU (a bar per core, or busy over time), memory pressure, network, disk, latency.
 - A Panel with history graphs, latency probes, the hop trace and the top processes.
 - Built natively with Swift, SwiftUI and AppKit.
 - Distributed outside the Mac App Store, because the App Sandbox blocks the per-process view.

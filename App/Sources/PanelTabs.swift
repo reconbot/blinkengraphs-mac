@@ -481,6 +481,7 @@ struct SettingsTab: View {
     @AppStorage(AppSettings.Key.appearance) private var appearance = SpecResources.defaults.appearance
     @AppStorage(AppSettings.Key.themeLight) private var light = SpecResources.defaults.theme.light
     @AppStorage(AppSettings.Key.themeDark) private var dark = SpecResources.defaults.theme.dark
+    @AppStorage(AppSettings.Key.meterCores) private var meterCores = true
     @State private var startAtLogin = SMAppService.mainApp.status == .enabled
     @State private var refusal: String?
     @Environment(\.palette) private var palette
@@ -505,6 +506,12 @@ struct SettingsTab: View {
                 }
                 Button("Add Theme…", action: addTheme).buttonStyle(.link)
                 if let refusal { Text(refusal).font(.caption).foregroundStyle(palette.severity(.warn)) }
+            }
+            Card {
+                CardHeader(title: "Meters")
+                Toggle("CPU Meter: a bar per core", isOn: $meterCores)
+                Text("Off draws total CPU busy over time.")
+                    .font(.caption).foregroundStyle(palette.textWeak)
             }
             Card {
                 CardHeader(title: "Startup")

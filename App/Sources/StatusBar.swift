@@ -92,13 +92,17 @@ final class StatusBar: NSObject {
     private func redraw() {
         let dark = item.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         item.button?.image = Self.meters(
-            monitor.history, pressure: monitor.reading?.memory.pressure, palette: ThemeStore.shared.palette(dark: dark))
+            monitor.history, pressure: monitor.reading?.memory.pressure,
+            cores: AppSettings.meterCores ? monitor.reading?.detail.cores : nil,
+            palette: ThemeStore.shared.palette(dark: dark))
         item.button?.toolTip = monitor.findings.first?.headline
     }
 
     /// Every Section's Meter side by side, as the menu bar shows them; CI screenshots draw the same.
+    /// With `cores` (each logical CPU's busy %), the CPU Meter draws a bar per core instead of history.
     static func meters(
-        _ history: [Monitor.Section: [Double]], pressure: ProbeDetails.Pressure?, palette: Palette
+        _ history: [Monitor.Section: [Double]], pressure: ProbeDetails.Pressure?, cores: [Double]? = nil,
+        palette: Palette
     ) -> NSImage {
         let sections = Monitor.Section.allCases
         let meterWidth = Double(Self.columns) * Self.columnWidth
@@ -108,6 +112,16 @@ final class StatusBar: NSObject {
                 let x0 = Double(i) * (meterWidth + Self.gap)
                 palette.tokens.ns(section.token).withAlphaComponent(0.18).setFill()
                 NSRect(x: x0, y: 0, width: meterWidth, height: Self.height).fill()
+                if section == .cpu, let cores, !cores.isEmpty {
+                    let bars = Self.coreBars(cores, columns: Int(meterWidth))
+                    let slot = meterWidth / Double(bars.count)
+                    for (j, value) in bars.enumerated() {
+                        palette.tokens.ns(Self.token(section, value, pressure: pressure, palette: palette)).setFill()
+                        let w = slot >= 1.5 ? slot - 0.5 : slot
+                        NSRect(x: x0 + Double(j) * slot, y: 0, width: w, height: max(1, value * Self.height)).fill()
+                    }
+                    continue
+                }
                 // Newest at the right edge.
                 for (j, value) in history[section, default: []].suffix(Self.columns).reversed().enumerated() {
                     let lost = value == Monitor.lost
@@ -123,6 +137,18 @@ final class StatusBar: NSObject {
 }
 
 extension StatusBar {
+    /// Each core's share of 1, at most `columns` bars: past that, a bar shows the busiest of the
+    /// cores it covers, so one pinned core never averages away.
+    static func coreBars(_ cores: [Double], columns: Int) -> [Double] {
+        let n = cores.count
+        let cols = min(n, max(columns, 1))
+        return (0..<cols).map { c in
+            let lo = c * n / cols
+            let hi = max(lo + 1, (c + 1) * n / cols)
+            return min(max((cores[lo..<hi].max() ?? 0) / 100, 0), 1)
+        }
+    }
+
     /// A column's color: warn, then crit, past the Meter thresholds, as Windows' Meters do; the
     /// Network Meter stays in its own color, since a full link isn't a fault.
     static func token(_ section: Monitor.Section, _ value: Double, pressure: ProbeDetails.Pressure?, palette: Palette)
