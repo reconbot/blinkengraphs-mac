@@ -7,8 +7,8 @@ import UniformTypeIdentifiers
 
 // MARK: - Overview
 
-/// The Verdict's evidence: one tile per Section, the busiest processes while something is loaded,
-/// Recent events and the connection (win ADR 0046). Each block opens the tab behind it.
+/// The Verdict's evidence: one tile per Section, the Path, the busiest processes while something is
+/// loaded, Recent events and the connection (win ADR 0046). Each block opens the tab behind it.
 struct OverviewTab: View {
     let monitor: Monitor
     let open: (PanelTab) -> Void
@@ -25,6 +25,16 @@ struct OverviewTab: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
+            if let shot = monitor.network, let line = PathLine(layout: monitor.layout, stats: shot.stats, hops: shot.hops) {
+                Button {
+                    open(.network)
+                } label: {
+                    Card {
+                        CardHeader(title: "Path", color: palette.section("latency"))
+                        PathStrip(line: line, link: monitor.followedKind)
+                    }
+                }.buttonStyle(.plain)
             }
             if loaded, !monitor.processes.isEmpty {
                 Button {
