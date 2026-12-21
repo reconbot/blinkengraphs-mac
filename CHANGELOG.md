@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.3.0...v1.4.0) (2026-12-21)
+
+
+### Features
+
+* **panel:** the rule walk unfolds under the Verdict, as on Windows ([#38](https://github.com/reconbot/blinkengraphs-mac/issues/38)) ([6525f2f](https://github.com/reconbot/blinkengraphs-mac/commit/6525f2f56af8a878d6dc848fb5cf78b25b980019))
+
 ## [1.3.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.2.0...v1.3.0) (2026-12-21)
 
 
