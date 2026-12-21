@@ -317,6 +317,8 @@ struct HistoryGraph: View {
     let top: Double
     /// A value as the tooltip writes it.
     var format: (Double) -> String = { Format.percent($0) }
+    /// Drawn over other marks: lines in the text color with a card-colored halo.
+    var overlay = false
     @State private var hover: CGPoint?
     @Environment(\.graphHoverPreview) private var preview
     @Environment(\.palette) private var palette
@@ -333,8 +335,8 @@ struct HistoryGraph: View {
             let y = { (v: Double) in geo.size.height * (1 - min(max(v / max(self.top, 1e-9), 0), 1)) }
             ZStack {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    let color = palette.section(line.section)
-                    Path { p in
+                    let color = overlay ? palette.text : palette.section(line.section)
+                    let path = Path { p in
                         var drawing = false
                         for point in line.points {
                             guard let v = point.value else {
@@ -346,7 +348,8 @@ struct HistoryGraph: View {
                             drawing = true
                         }
                     }
-                    .stroke(
+                    if overlay { path.stroke(palette.card, style: StrokeStyle(lineWidth: 4, lineJoin: .round)) }
+                    path.stroke(
                         color,
                         style: StrokeStyle(lineWidth: palette.style.lineWidth, lineJoin: .round, dash: palette.dash(line.section))
                     )

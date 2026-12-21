@@ -180,8 +180,12 @@ struct SystemTab: View {
             HStack(alignment: .top, spacing: 8) {
                 Card {
                     header(.cpu)
-                    graph(.cpu, "busy", "cpu", name: "CPU")
-                    Cores(busy: d?.cores ?? [])
+                    // Each core now, muted, behind the busy line, as the Overview's tile draws them.
+                    ZStack {
+                        CoreBars(busy: d?.cores ?? [], muted: true)
+                        graph(.cpu, "busy", "cpu", name: "CPU", overlay: !(d?.cores ?? []).isEmpty)
+                    }
+                    .frame(height: 44)
                 }
                 Card {
                     header(.memory)
@@ -204,9 +208,12 @@ struct SystemTab: View {
     }
 
     /// A percentage series from History over the chosen range.
-    private func graph(_ role: Role, _ series: String, _ section: String, name: String) -> some View {
+    private func graph(_ role: Role, _ series: String, _ section: String, name: String, overlay: Bool = false)
+        -> some View
+    {
         let points = monitor.probe(role).map { monitor.graph($0, series: series, range: range) } ?? []
-        return HistoryGraph(lines: [.init(name: name, points: points, section: section)], top: 100).frame(height: 44)
+        return HistoryGraph(lines: [.init(name: name, points: points, section: section)], top: 100, overlay: overlay)
+            .frame(height: 44)
     }
 
     private func header(_ s: Monitor.Section) -> some View {
@@ -220,18 +227,6 @@ struct SystemTab: View {
             Text(value).monospacedDigit()
         }
         .font(.caption)
-    }
-}
-
-private struct Cores: View {
-    let busy: [Double]
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Cores").font(.caption2).foregroundStyle(palette.textWeak)
-            CoreBars(busy: busy).frame(height: 28)
-        }
     }
 }
 
@@ -515,7 +510,6 @@ struct SettingsTab: View {
     @AppStorage(AppSettings.Key.appearance) private var appearance = SpecResources.defaults.appearance
     @AppStorage(AppSettings.Key.themeLight) private var light = SpecResources.defaults.theme.light
     @AppStorage(AppSettings.Key.themeDark) private var dark = SpecResources.defaults.theme.dark
-    @AppStorage(AppSettings.Key.meterCores) private var meterCores = true
     @State private var startAtLogin = SMAppService.mainApp.status == .enabled
     @State private var refusal: String?
     @Environment(\.palette) private var palette
@@ -540,12 +534,6 @@ struct SettingsTab: View {
                 }
                 Button("Add Theme…", action: addTheme).buttonStyle(.link)
                 if let refusal { Text(refusal).font(.caption).foregroundStyle(palette.severity(.warn)) }
-            }
-            Card {
-                CardHeader(title: "Meters")
-                Toggle("CPU Meter: a bar per core", isOn: $meterCores)
-                Text("Off draws total CPU busy over time.")
-                    .font(.caption).foregroundStyle(palette.textWeak)
             }
             Card {
                 CardHeader(title: "Startup")
