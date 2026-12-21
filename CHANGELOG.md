@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.1.0...v1.2.0) (2026-12-20)
+
+
+### Features
+
+* give the app its icon, and show every screenshot on the release page ([#32](https://github.com/reconbot/blinkengraphs-mac/issues/32)) ([d9131ea](https://github.com/reconbot/blinkengraphs-mac/commit/d9131eab7c8f8c754faa326dbcdecd5825ca2156))
+
 ## [1.1.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.0.2...v1.1.0) (2026-12-20)
 
 
