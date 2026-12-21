@@ -263,6 +263,8 @@ struct CoreBars: View {
                     .help("Core \(i): \(Format.percent(v))")
                 }
             }
+            // Muted bars are only as tall as their load; pin them to the floor.
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
         }
     }
 }
