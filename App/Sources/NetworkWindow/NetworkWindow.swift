@@ -71,6 +71,13 @@ enum NetworkWindow {
                         link: dashboard.path.satisfied ? monitor.path.kind ?? dashboard.path.link.kindName : nil,
                         signIn: monitor.signInURL)
                     ConnectionChips(path: dashboard.path)
+                    if let line = PathLine(layout: dashboard.layout, stats: dashboard.stats, hops: dashboard.hops) {
+                        Card(title: "Path", accent: palette.color("color.section.network")) {
+                            PathStrip(
+                                line: line,
+                                link: dashboard.path.satisfied ? monitor.path.kind ?? dashboard.path.link.kindName : nil)
+                        }
+                    }
                     if dashboard.links.count > 1 {
                         NetworksCard(dashboard: dashboard, selected: shownLink ?? dashboard.path.link, compare: compare) { link in
                             withAnimation(.smooth) {
