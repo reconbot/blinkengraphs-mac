@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.2.0...v1.3.0) (2026-12-21)
+
+
+### Features
+
+* make Quit easy to find ([#34](https://github.com/reconbot/blinkengraphs-mac/issues/34)) ([07954ff](https://github.com/reconbot/blinkengraphs-mac/commit/07954fff9211c25d44d1d0a6237bc72bdf06c49f))
+* read a graph on hover, as Windows does ([#36](https://github.com/reconbot/blinkengraphs-mac/issues/36)) ([9d9aa67](https://github.com/reconbot/blinkengraphs-mac/commit/9d9aa67c2b56861af251fa9e782545d39cdaa01b))
+* the Path, from this Mac to the internet, in the Overview and the Network window ([#37](https://github.com/reconbot/blinkengraphs-mac/issues/37)) ([30e7976](https://github.com/reconbot/blinkengraphs-mac/commit/30e79769a2aa2d5101f9ff8a2cbf9f295037948e))
+
 ## [1.2.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.1.0...v1.2.0) (2026-12-20)
 
 
