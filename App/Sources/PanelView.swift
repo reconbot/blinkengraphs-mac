@@ -105,6 +105,8 @@ struct Sparkline: View {
     let values: [Double]
     let section: String
     var capacity = Monitor.historyLength
+    /// Drawn over other marks: no fill, the text color with a card-colored halo.
+    var overlay = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -115,21 +117,25 @@ struct Sparkline: View {
                     x: geo.size.width - Double(min(values.count, capacity) - 1 - i) * step,
                     y: geo.size.height * (1 - min(max(v, 0), 1)))
             }
-            let color = palette.section(section)
+            let color = overlay ? palette.text : palette.section(section)
+            let line = Path { p in
+                guard let first = points.first else { return }
+                p.move(to: first)
+                for point in points.dropFirst() { p.addLine(to: point) }
+            }
             ZStack {
-                Path { p in
-                    guard let first = points.first, let last = points.last else { return }
-                    p.move(to: CGPoint(x: first.x, y: geo.size.height))
-                    for point in points { p.addLine(to: point) }
-                    p.addLine(to: CGPoint(x: last.x, y: geo.size.height))
+                if overlay {
+                    line.stroke(palette.card, style: StrokeStyle(lineWidth: 4, lineJoin: .round))
+                } else {
+                    Path { p in
+                        guard let first = points.first, let last = points.last else { return }
+                        p.move(to: CGPoint(x: first.x, y: geo.size.height))
+                        for point in points { p.addLine(to: point) }
+                        p.addLine(to: CGPoint(x: last.x, y: geo.size.height))
+                    }
+                    .fill(color.opacity(palette.style.fillOpacity))
                 }
-                .fill(color.opacity(palette.style.fillOpacity))
-                Path { p in
-                    guard let first = points.first else { return }
-                    p.move(to: first)
-                    for point in points.dropFirst() { p.addLine(to: point) }
-                }
-                .stroke(
+                line.stroke(
                     color,
                     style: StrokeStyle(lineWidth: palette.style.lineWidth, lineJoin: .round, dash: palette.dash(section))
                 )

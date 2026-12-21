@@ -66,12 +66,12 @@ struct OverviewTab: View {
                 .font(.callout.weight(.semibold)).monospacedDigit()
                 .foregroundStyle(tileColor(s))
                 .lineLimit(1).minimumScaleFactor(0.7)
-            HStack(spacing: 4) {
-                Sparkline(values: monitor.history[s] ?? [], section: s.name, capacity: 30)
-                // History and each core now side by side, as the System tab shows both.
-                if s == .cpu, let cores = monitor.reading?.detail.cores, !cores.isEmpty {
-                    CoreBars(busy: cores).frame(maxWidth: .infinity)
-                }
+            // Each core now, muted, behind the history line in the text color with a halo, so the
+            // line reads over any bar and neither relies on hue alone.
+            let cores = s == .cpu ? monitor.reading?.detail.cores ?? [] : []
+            ZStack {
+                if !cores.isEmpty { CoreBars(busy: cores, muted: true) }
+                Sparkline(values: monitor.history[s] ?? [], section: s.name, capacity: 30, overlay: !cores.isEmpty)
             }
             .frame(height: 22)
         }
@@ -239,18 +239,26 @@ private struct Cores: View {
 /// CPU Meter draws them.
 struct CoreBars: View {
     let busy: [Double]
+    /// Faded to sit behind a line: no track, each bar at a third of its color under a full-color cap.
+    var muted = false
     @Environment(\.palette) private var palette
 
     var body: some View {
         GeometryReader { geo in
             let slot = geo.size.width / Double(max(busy.count, 1))
-            HStack(alignment: .bottom, spacing: slot >= 4 ? min(max(slot * 0.2, 1), 3) : 0) {
+            HStack(alignment: .bottom, spacing: slot >= 4 ? (muted ? 1 : min(max(slot * 0.2, 1), 3)) : 0) {
                 ForEach(Array(busy.enumerated()), id: \.offset) { i, v in
                     let share = min(max(v / 100, 0), 1)
                     let color = palette.level("cpu", share)
+                    let h = max(1, geo.size.height * share)
                     ZStack(alignment: .bottom) {
-                        Rectangle().fill(color.opacity(0.15))
-                        Rectangle().fill(color).frame(height: max(1, geo.size.height * share))
+                        if muted {
+                            Rectangle().fill(color.opacity(0.35)).frame(height: h)
+                                .overlay(alignment: .top) { Rectangle().fill(color).frame(height: 1) }
+                        } else {
+                            Rectangle().fill(color.opacity(0.15))
+                            Rectangle().fill(color).frame(height: h)
+                        }
                     }
                     .help("Core \(i): \(Format.percent(v))")
                 }
