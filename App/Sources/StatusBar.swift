@@ -2,7 +2,8 @@ import AppKit
 import BlinkengraphsCore
 import SwiftUI
 
-/// One menu-bar item holding every Section's Meter side by side; a click opens the Panel.
+/// One menu-bar item holding every Section's Meter side by side; a click opens the Panel, and a
+/// right-click or Control-click opens the same menu as Windows' tray icon.
 @MainActor
 final class StatusBar: NSObject {
     private static let columns = 11, columnWidth = 2.0, height = 16.0, gap = 4.0
@@ -10,31 +11,71 @@ final class StatusBar: NSObject {
     private let monitor: Monitor
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
+    private let selection = PanelSelection()
 
     init(monitor: Monitor, updates: Updates) {
         self.monitor = monitor
         super.init()
         popover.behavior = .transient
         popover.delegate = self
-        let hosting = NSHostingController(rootView: Themed { PanelView(monitor: monitor, updates: updates) })
+        let hosting = NSHostingController(
+            rootView: Themed { PanelView(monitor: monitor, updates: updates, selection: selection) })
         // The popover follows the tab's height as it changes.
         hosting.sizingOptions = [.preferredContentSize]
         popover.contentViewController = hosting
         item.button?.target = self
-        item.button?.action = #selector(toggle)
+        item.button?.action = #selector(clicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.setAccessibilityLabel("blinkengraphs")
         redraw()
         observe()
     }
 
-    @objc private func toggle() {
-        guard let button = item.button else { return }
-        if popover.isShown {
-            popover.performClose(nil)
+    @objc private func clicked() {
+        guard let event = NSApp.currentEvent else { return toggle() }
+        if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+            showMenu()
         } else {
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
+            toggle()
         }
+    }
+
+    private func toggle() {
+        if popover.isShown { popover.performClose(nil) } else { open() }
+    }
+
+    private func open() {
+        guard let button = item.button else { return }
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    /// Windows' tray menu: Open, Network, Settings, then Quit (win app/src/win.rs).
+    private func showMenu() {
+        guard let button = item.button else { return }
+        popover.performClose(nil)
+        let menu = NSMenu()
+        for (title, action) in [
+            ("Open blinkengraphs", #selector(openOverview)), ("Network Window", #selector(openNetwork)),
+            ("Settings…", #selector(openSettings)),
+        ] {
+            menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit blinkengraphs", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
+    }
+
+    @objc private func openOverview() {
+        selection.tab = .overview
+        open()
+    }
+
+    @objc private func openNetwork() { NetworkWindow.open(monitor: monitor) }
+
+    @objc private func openSettings() {
+        selection.tab = .settings
+        open()
     }
 
     private func observe() {

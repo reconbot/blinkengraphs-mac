@@ -91,7 +91,7 @@ enum ScreenshotRun {
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
     private static func render(monitor: Monitor, tab: PanelTab, appearance: Appearance, to url: URL) {
         render(
-            Themed { PanelView(monitor: monitor, updates: Updates(offline: true), tab: tab) }, size: nil,
+            Themed { PanelView(monitor: monitor, updates: Updates(offline: true), selection: PanelSelection(tab)) }, size: nil,
             appearance: appearance, to: url)
     }
 
