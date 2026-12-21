@@ -55,6 +55,6 @@ struct PathStrip: View {
 
     private func detail(_ s: PathLine.Stop) -> String {
         guard let loss = s.loss else { return link ?? "" }
-        return "\(NetworkWindow.ms(s.rttMs)) · \(NetworkWindow.percent(loss))"
+        return "\(s.rttMs.map { "\(RTT.display($0)) ms" } ?? "—") · \(NetworkWindow.percent(loss))"
     }
 }
