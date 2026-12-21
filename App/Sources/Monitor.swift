@@ -116,10 +116,10 @@ final class Monitor {
     }
 
     /// A Section's History over `range`, 0–1 where `scale` gives full height.
-    func graph(_ probe: Probe, series: String, range: GraphRange) -> [GraphPoint] {
+    func graph(_ probe: Probe, series: String, range: GraphRange, now: Int? = nil) -> [GraphPoint] {
         _ = tick
         return Graph.points(
-            range, now: Int(Date().timeIntervalSince1970),
+            range, now: now ?? Int(Date().timeIntervalSince1970),
             source: (fixture?.history ?? engine.history).source(HistoryKey(link: .local, probe: probe, series: series)),
             aggregate: defaults.graphAggregate)
     }
@@ -147,11 +147,11 @@ final class Monitor {
     var network: Measurements.Snapshot? { fixture == nil ? engine.snapshot : fixtureShot }
 
     /// A network Probe's latency on the followed Link over `range`, in ms.
-    func latency(_ probe: Probe, range: GraphRange) -> [GraphPoint] {
+    func latency(_ probe: Probe, range: GraphRange, now: Int? = nil) -> [GraphPoint] {
         _ = tick
         let key = HistoryKey(link: fixtureLink ?? engine.route.link, probe: probe)
         return Graph.points(
-            range, now: Int(Date().timeIntervalSince1970), source: (fixture?.history ?? engine.history).source(key),
+            range, now: now ?? Int(Date().timeIntervalSince1970), source: (fixture?.history ?? engine.history).source(key),
             aggregate: defaults.graphAggregate)
     }
 

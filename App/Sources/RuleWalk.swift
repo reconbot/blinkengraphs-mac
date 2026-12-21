@@ -113,7 +113,8 @@ extension Monitor {
     /// The series a rule reads: a network member's latency, or the local Metric the rule judges,
     /// both bucketed by History over one minute, so every row shares one time axis.
     func walkPoints(_ read: RuleStep.Read, windowS: Int) -> WalkLine {
-        let now = Int(Date().timeIntervalSince1970)
+        // The Verdict's own time, so the walk shows what it judged, as a fixture's does.
+        let now = Int(network?.now ?? Date().timeIntervalSince1970)
         let local: (String, Double?)? =
             switch read.role {
             case .cpu: ("busy", 100)
@@ -123,7 +124,8 @@ extension Monitor {
             default: nil
             }
         let points =
-            local.map { graph(read.probe, series: $0.0, range: .oneMinute) } ?? latency(read.probe, range: .oneMinute)
+            local.map { graph(read.probe, series: $0.0, range: .oneMinute, now: now) }
+            ?? latency(read.probe, range: .oneMinute, now: now)
         // A Round still waiting for replies would read as loss (spec rules/history.md).
         let shown = points.filter { $0.at >= now - windowS && (local != nil || !$0.provisional) }
         return WalkLine(points: shown, now: now, latency: local == nil, top: local?.1)
