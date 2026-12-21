@@ -10,6 +10,8 @@ Menu-bar CPU, memory, disk, network and latency graphs for macOS, with a plain-l
   <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-system.png" width="300" alt="The Panel's System tab with per-core CPU and the busiest processes">
 </p>
 
+Click the Meters to open the Panel; right-click or Control-click them for Open, Network Window, Settings and Quit. Quit is also at the bottom right of the Panel, or ⌘Q while it's open.
+
 Screenshots are rendered by CI from the spec's fixture data on every push to `main` ([ADR 0010](docs/adr/0010-ci-screenshots.md)).
 
 ## Install

@@ -12,24 +12,25 @@ enum PanelTab: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+/// The Panel's chosen tab, held outside the view so the menu bar item's menu can open Settings.
+@MainActor @Observable
+final class PanelSelection {
+    var tab: PanelTab
+    init(_ tab: PanelTab = .overview) { self.tab = tab }
+}
+
 /// The Panel: the Verdict above every tab, then the chosen tab.
 struct PanelView: View {
     let monitor: Monitor
     let updates: Updates
-    @State private var tab: PanelTab
+    @Bindable var selection: PanelSelection
     @Environment(\.palette) private var palette
-
-    init(monitor: Monitor, updates: Updates, tab: PanelTab = .overview) {
-        self.monitor = monitor
-        self.updates = updates
-        _tab = State(initialValue: tab)
-    }
 
     static let width = 440.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Tab", selection: $tab) {
+            Picker("Tab", selection: $selection.tab) {
                 ForEach(PanelTab.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -38,8 +39,8 @@ struct PanelView: View {
             if let version = updates.available {
                 UpdateOffer(version: version) { updates.check() }
             }
-            switch tab {
-            case .overview: OverviewTab(monitor: monitor, open: { tab = $0 })
+            switch selection.tab {
+            case .overview: OverviewTab(monitor: monitor, open: { selection.tab = $0 })
             case .system: SystemTab(monitor: monitor)
             case .network: NetworkTab(monitor: monitor)
             case .settings: SettingsTab(updates: updates)
@@ -198,10 +199,25 @@ private struct Footer: View {
             Text(monitor.followedAdapter.map { "Following \($0)" } ?? "No network")
             Spacer()
             Text("blinkengraphs \(AppVersion.display)")
-            Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.link)
+            // A real button on every tab, not a caption-sized link, which was hard to find.
+            QuitButton()
         }
         .font(.caption)
         .foregroundStyle(palette.textWeak)
+    }
+}
+
+/// Quits the app; ⌘Q works while the Panel is open, as in any Mac app.
+struct QuitButton: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button("Quit", systemImage: "power") { NSApplication.shared.terminate(nil) }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .foregroundStyle(palette.text)
+            .keyboardShortcut("q")
+            .help("Quit blinkengraphs: the menu bar Meters and the Panel close until you open it again")
     }
 }
 
