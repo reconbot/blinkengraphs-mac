@@ -453,7 +453,7 @@ struct HopTable: View {
         let top = HopTrace.latencyTop(hops)
         let window = SpecResources.defaults.hopTrace.hopWindow
         CardHeader(title: title, color: palette.section("latency"))
-        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 2) {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 5) {
             GridRow {
                 Text("#")
                 Text("Host")
