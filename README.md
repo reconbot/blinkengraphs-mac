@@ -26,6 +26,8 @@ blinkengraphs puts live CPU, memory, disk, network and latency graphs in the men
 - **History.** Scroll back from one minute to a year.
 - **Private.** No account and no telemetry.
 
+Inspired by [iStat Menus](https://bjango.com/mac/istatmenus/), [MenuMeters](https://github.com/yujitach/MenuMeters), [gping](https://github.com/orf/gping) and [mtr](https://www.bitwizard.nl/mtr/).
+
 ## Install
 
 Needs macOS 26 or later, on Apple silicon or Intel.
