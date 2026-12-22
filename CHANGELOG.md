@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.4.0...v1.5.0) (2026-12-22)
+
+
+### Features
+
+* a latency graph under each Hop ([#43](https://github.com/reconbot/blinkengraphs-mac/issues/43)) ([cfd4260](https://github.com/reconbot/blinkengraphs-mac/commit/cfd4260b7d18562e6b5cf64a8b8373bf8f9eb731))
+* **meters:** the CPU Meter draws one bar per logical CPU ([#40](https://github.com/reconbot/blinkengraphs-mac/issues/40)) ([1eff02c](https://github.com/reconbot/blinkengraphs-mac/commit/1eff02ca23b5ecc0b2a4e471eec82e5590317797))
+* **panel:** per-core bars on the Overview and System tabs ([#42](https://github.com/reconbot/blinkengraphs-mac/issues/42)) ([2b7ec72](https://github.com/reconbot/blinkengraphs-mac/commit/2b7ec7238097c3f62811b2e32de6ebae73eb89d8))
+
 ## [1.4.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.3.0...v1.4.0) (2026-12-21)
 
 
