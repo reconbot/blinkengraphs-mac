@@ -447,11 +447,16 @@ struct HopTable: View {
     let title: String
     let hops: [HopRow]
     let names: [String: String]
+    @State private var reading: HopReading?
+    @Environment(\.hopHoverPreview) private var preview
     @Environment(\.palette) private var palette
 
     var body: some View {
+        let top = HopTrace.latencyTop(hops)
+        let window = SpecResources.defaults.hopTrace.hopWindow
+        let shown = reading ?? HopReading.preview(preview, rows: hops, window: window)
         CardHeader(title: title, color: palette.section("latency"))
-        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 2) {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 5) {
             GridRow {
                 Text("#")
                 Text("Host")
@@ -463,7 +468,21 @@ struct HopTable: View {
             ForEach(hops, id: \.ttl) { hop in
                 GridRow {
                     Text("\(hop.ttl)").foregroundStyle(palette.textWeak)
-                    Text(hop.addr.map { names[$0] ?? $0 } ?? "*").lineLimit(1).truncationMode(.middle)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(hop.addr.map { names[$0] ?? $0 } ?? "*").lineLimit(1).truncationMode(.middle)
+                        if hop.addr != nil {
+                            HopLatencyGraph(
+                                rtts: hop.rtts, top: top, window: window,
+                                color: color(hop),
+                                age: shown?.age
+                            )
+                            .frame(height: 14)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .readsHops(
+                        hop, window: window, reading: $reading, shown: shown,
+                        readout: shown?.readout(hops, names: names, color: color))
                     Text(Format.percent(hop.loss * 100))
                     Text(hop.avgMs.map(Format.ms) ?? "–")
                     Text(hop.worstMs.map(Format.ms) ?? "–")
@@ -471,6 +490,12 @@ struct HopTable: View {
             }
         }
         .font(.caption).monospacedDigit()
+        Text("Each graph: last \(window) rounds, 0–\(Format.ms(top))")
+            .font(.caption2).foregroundStyle(palette.textWeak)
+    }
+
+    private func color(_ hop: HopRow) -> Color {
+        hop.loss > 0 ? palette.severity(.crit) : palette.section("latency")
     }
 }
 
