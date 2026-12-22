@@ -87,10 +87,15 @@ enum ScreenshotRun {
                 Themed { NetworkWindow.Screen(monitor: monitor) }.environment(\.graphHoverPreview, 0.7),
                 size: NSSize(width: 560, height: 1900), appearance: .dark, to: out.appendingPathComponent(name))
             hovers.append("![\(fixture.caption), Network window, hovered](\(name))")
+            let hops = "hover-\(fixture.name)-hops.png"
+            render(
+                Themed { NetworkWindow.Screen(monitor: monitor) }.environment(\.hopHoverPreview, 0.5),
+                size: NSSize(width: 560, height: 1900), appearance: .dark, to: out.appendingPathComponent(hops))
+            hovers.append("![\(fixture.caption), Hop Trace, hovered](\(hops))")
         }
-        index += "\n| Hovered: System | Network | Network window |\n|---|---|---|\n"
-        for row in stride(from: 0, to: hovers.count, by: 3) {
-            index += "| " + hovers[row..<min(row + 3, hovers.count)].joined(separator: " | ") + " |\n"
+        index += "\n| Hovered: System | Network | Network window | Hop Trace |\n|---|---|---|---|\n"
+        for row in stride(from: 0, to: hovers.count, by: 4) {
+            index += "| " + hovers[row..<min(row + 4, hovers.count)].joined(separator: " | ") + " |\n"
         }
         // Settings and the app icon read no scenario, so each renders once.
         let monitor = Monitor()

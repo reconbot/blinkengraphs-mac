@@ -663,6 +663,8 @@ extension NetworkWindow {
         let title: String
         let rows: [HopRow]
         let names: [String: String]
+        @State private var reading: HopReading?
+        @Environment(\.hopHoverPreview) private var preview
         @Environment(\.palette) private var palette
 
         var body: some View {
@@ -670,6 +672,7 @@ extension NetworkWindow {
             let lines = HopTrace.foldingSilentHops(rows)
             let top = HopTrace.latencyTop(rows)
             let window = SpecResources.defaults.hopTrace.hopWindow
+            let shown = reading ?? HopReading.preview(preview, rows: rows, window: window)
             Card(title: "Hop Trace", accent: palette.color("color.section.network")) {
                 Text(title).font(.caption).foregroundStyle(palette.textWeak).lineLimit(1).truncationMode(.middle)
             } content: {
@@ -689,7 +692,7 @@ extension NetworkWindow {
                         case .hop(let row):
                             GridRow {
                                 Text("\(row.ttl)").foregroundStyle(palette.textWeak)
-                                host(row, top: top, window: window)
+                                host(row, top: top, window: window, shown: shown)
                                 Text(row.addr == nil ? "" : percent(row.loss))
                                     .foregroundStyle(row.loss > 0 ? palette.loss : palette.textWeak)
                                 Text(ms(row.avgMs))
@@ -714,8 +717,12 @@ extension NetworkWindow {
             }
         }
 
+        private func color(_ row: HopRow) -> Color {
+            row.loss > 0 ? palette.loss : palette.color("color.section.network")
+        }
+
         /// Like mtr: the name when reverse DNS has one, the address beneath it, and its latency graph.
-        private func host(_ row: HopRow, top: Double, window: Int) -> some View {
+        private func host(_ row: HopRow, top: Double, window: Int, shown: HopReading?) -> some View {
             let name = row.addr.flatMap { names[$0] }
             return VStack(alignment: .leading, spacing: 2) {
                 Text(name ?? row.addr ?? "no reply")
@@ -727,12 +734,16 @@ extension NetworkWindow {
                 if row.addr != nil {
                     HopLatencyGraph(
                         rtts: row.rtts, top: top, window: window,
-                        color: row.loss > 0 ? palette.loss : palette.color("color.section.network")
+                        color: color(row),
+                        age: shown?.age
                     )
                     .frame(height: 16)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readsHops(
+                row, window: window, reading: $reading, shown: shown,
+                readout: shown?.readout(rows, names: names, color: color))
         }
     }
 

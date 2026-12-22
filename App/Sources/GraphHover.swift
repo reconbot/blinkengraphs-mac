@@ -86,10 +86,12 @@ extension View {
                 if let tip {
                     let p = proxy[tip.pointer]
                     let right = p.x < proxy.size.width / 2
-                    let below = p.y < proxy.size.height - 90
                     GraphReadoutView(readout: tip.readout)
                         .alignmentGuide(HorizontalAlignment.leading) { d in right ? -(p.x + 14) : d.width - (p.x - 10) }
-                        .alignmentGuide(VerticalAlignment.top) { d in below ? -(p.y + 14) : d.height - (p.y - 8) }
+                        .alignmentGuide(VerticalAlignment.top) { d in
+                            // A Hop Trace lists every hop, so the tooltip's own height decides.
+                            p.y + 14 + d.height < proxy.size.height ? -(p.y + 14) : d.height - (p.y - 8)
+                        }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
