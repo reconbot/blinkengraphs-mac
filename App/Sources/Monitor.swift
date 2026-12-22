@@ -8,7 +8,7 @@ import Observation
 
 /// Reads the local Metrics every Diagnostics `interval_ms` into the kit's `ProbeEngine`, which
 /// also sends the network Probes, keeps History on disk and settles the Verdict (docs/adr/0008,
-/// 0011). The Network View window reads the same `engine`.
+/// 0011).
 @MainActor @Observable
 final class Monitor {
     enum Section: String, CaseIterable, Identifiable {
@@ -72,8 +72,6 @@ final class Monitor {
     private var shown: [Finding]?
     /// The last route reported, applied again when measuring resumes.
     @ObservationIgnored private var route: PathState?
-    /// The default route as last reported; up and unnamed before the first report.
-    var path: PathState { route ?? PathState() }
     @ObservationIgnored private var measuring = false
     private let counters = SystemCounters()
     private let snapshot = ProcessSnapshot()
@@ -139,9 +137,6 @@ final class Monitor {
 
     /// The network Probes as the Panel shows them: labels, order and colour slots.
     var layout: ProbeLayout { ProbeLayout(engine.schedule) }
-
-    /// The History the Network window reads: the fixture's while one is shown.
-    var networkHistory: History { fixture?.history ?? engine.history }
 
     /// The engine's latest refresh; nil while a fixture is shown, which carries no network Probes.
     var network: Measurements.Snapshot? { fixture == nil ? engine.snapshot : fixtureShot }
