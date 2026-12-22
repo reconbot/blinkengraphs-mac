@@ -668,7 +668,8 @@ extension NetworkWindow {
         var body: some View {
             // Runs of silent hops fold into one line (spec rules/hop-trace.md, "Silent hops").
             let lines = HopTrace.foldingSilentHops(rows)
-            let worst = max(rows.compactMap(\.avgMs).max() ?? 1, 1)
+            let top = HopTrace.latencyTop(rows)
+            let window = SpecResources.defaults.hopTrace.hopWindow
             Card(title: "Hop Trace", accent: palette.color("color.section.network")) {
                 Text(title).font(.caption).foregroundStyle(palette.textWeak).lineLimit(1).truncationMode(.middle)
             } content: {
@@ -688,7 +689,7 @@ extension NetworkWindow {
                         case .hop(let row):
                             GridRow {
                                 Text("\(row.ttl)").foregroundStyle(palette.textWeak)
-                                host(row, worst: worst)
+                                host(row, top: top, window: window)
                                 Text(row.addr == nil ? "" : percent(row.loss))
                                     .foregroundStyle(row.loss > 0 ? palette.loss : palette.textWeak)
                                 Text(ms(row.avgMs))
@@ -708,11 +709,13 @@ extension NetworkWindow {
                 }
                 .font(.caption)
                 .monospacedDigit()
+                Text("Each graph: last \(window) rounds, 0–\(ms(top)) ms")
+                    .font(.caption2).foregroundStyle(palette.textWeak)
             }
         }
 
-        /// Like mtr: the name when reverse DNS has one, the address beneath it, and a bar for average latency.
-        private func host(_ row: HopRow, worst: Double) -> some View {
+        /// Like mtr: the name when reverse DNS has one, the address beneath it, and its latency graph.
+        private func host(_ row: HopRow, top: Double, window: Int) -> some View {
             let name = row.addr.flatMap { names[$0] }
             return VStack(alignment: .leading, spacing: 2) {
                 Text(name ?? row.addr ?? "no reply")
@@ -721,14 +724,12 @@ extension NetworkWindow {
                 if name != nil, let addr = row.addr {
                     Text(addr).font(.caption2).foregroundStyle(palette.textWeak).lineLimit(1).truncationMode(.middle)
                 }
-                if let avg = row.avgMs {
-                    GeometryReader { g in
-                        Capsule()
-                            .fill(row.loss > 0 ? palette.loss : palette.color("color.section.network"))
-                            .frame(width: max(3, g.size.width * avg / worst))
-                    }
-                    .frame(height: 3)
-                    .opacity(0.8)
+                if row.addr != nil {
+                    HopLatencyGraph(
+                        rtts: row.rtts, top: top, window: window,
+                        color: row.loss > 0 ? palette.loss : palette.color("color.section.network")
+                    )
+                    .frame(height: 16)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

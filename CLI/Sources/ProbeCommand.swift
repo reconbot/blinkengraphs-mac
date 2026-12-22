@@ -54,7 +54,7 @@ enum ProbeCommand {
                 let rtt: Double? = if case .success(let ms, _) = outcome { ms } else { nil }
                 // A Round that sent nothing is no loss (spec rules/probe-stats.md).
                 if !notSent(outcome) { targets[i].results.append(ProbeResult(at: start, rttMs: rtt)) }
-                for h in hops { targets[i].trace?.record(h) }
+                targets[i].trace?.record(sweep: hops)
                 if records { print(record(outcome, probe: targets[i].probe, at: start).jsonLine, terminator: "") }
                 if plain { print("\(targets[i].probe.url)  \(describe(outcome))") }
             }
