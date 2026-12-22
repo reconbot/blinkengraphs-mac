@@ -1,32 +1,70 @@
-# blinkengraphs for macOS
+<p align="center"><img src="https://raw.githubusercontent.com/reconbot/blinkengraphs/main/brand/icon.svg" width="96" height="96" alt="blinkengraphs icon: three bars in blue, green and light blue"></p>
 
-Menu-bar CPU, memory, disk, network and latency graphs for macOS, with a plain-language Verdict on why the Mac is slow or the network isn't responding.
+<h1 align="center">blinkengraphs for Mac</h1>
 
-**Status:** early. The menu bar shows CPU, memory, disk, network and latency Meters. The Panel gives the Verdict on local load and the network, with latency Probes, Hop Traces, the Public Address and the busiest processes. Needs macOS 26 or later. The [Windows](https://github.com/reconbot/blinkengraphs-win) and [iOS](https://github.com/reconbot/blinkengraphs-ios) versions ship today.
+<p align="center"><strong>Is it this Mac, your Wi-Fi, or your internet provider?</strong></p>
+
+<p align="center"><a href="https://github.com/reconbot/blinkengraphs-mac/releases/latest"><b>Download</b></a> · <a href="#install">Install</a> · <a href="#using-it">Using it</a> · <a href="#command-line">Command line</a> · <a href="https://github.com/reconbot/blinkengraphs#download">Windows, iPhone and Apple TV</a></p>
+
+blinkengraphs puts live CPU, memory, disk, network and latency graphs in the menu bar. When something feels slow, click them: it says in plain words where the trouble is.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-overview.png" width="300" alt="The Panel's Overview while the CPU is pinned">
-  &nbsp;
-  <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-system.png" width="300" alt="The Panel's System tab with per-core CPU and the busiest processes">
+  <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/meters-isp-loss.png" width="284" alt="Menu bar graphs: CPU, memory, disk, network, and latency in orange and red">
 </p>
 
-Click the Meters to open the Panel; right-click or Control-click them for Open, Settings and Quit. Quit is also at the bottom right of the Panel, or ⌘Q while it's open.
+<p align="center">
+  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-isp-loss-overview.png" width="380" alt="The Panel during a provider fault: Gateway OK, 1.1.1.1 losing 23%: ISP problem">
+  &nbsp;
+  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-system.png" width="380" alt="The System tab with the CPU pinned at 96%, a bar per core and the busiest processes">
+</p>
 
-Screenshots are rendered by CI from the spec's fixture data on every push to `main` ([ADR 0010](docs/adr/0010-ci-screenshots.md)).
+<p align="center"><sub>Left: a fault at the internet provider. Right: an overloaded Mac.</sub></p>
+
+- **An answer, not just numbers.** The Verdict compares checks of your router and the internet to tell local trouble from your provider's.
+- **Always visible.** One small graph each for CPU, memory, disk, network and latency.
+- **The culprit.** The processes using the most CPU, memory and disk.
+- **History.** Scroll back from one minute to a year.
+- **Private.** No account and no telemetry.
+
+Inspired by [iStat Menus](https://bjango.com/mac/istatmenus/), [MenuMeters](https://github.com/yujitach/MenuMeters), [gping](https://github.com/orf/gping) and [mtr](https://www.bitwizard.nl/mtr/).
 
 ## Install
 
-Download `blinkengraphs-<version>-mac.zip` from [Releases](https://github.com/reconbot/blinkengraphs-mac/releases): one app for Apple silicon and Intel. It is ad-hoc signed, not notarized ([ADR 0002](docs/adr/0002-ad-hoc-signed-outside-the-app-store.md)). Unzip it into Applications, then allow it once: System Settings › Privacy & Security › Open Anyway, or `xattr -dr com.apple.quarantine /Applications/Blinkengraphs.app`.
+Needs macOS 26 or later, on Apple silicon or Intel.
 
-`gh attestation verify blinkengraphs-<version>-mac.zip -R reconbot/blinkengraphs-mac` checks it was built by this repo's release workflow.
+1. Download `blinkengraphs-<version>-mac.zip` from the [latest release](https://github.com/reconbot/blinkengraphs-mac/releases/latest), under **Assets**.
+2. Unzip it and move **Blinkengraphs** to Applications.
+3. Open it. macOS blocks it the first time, because the app isn't notarized by Apple yet ([ADR 0002](docs/adr/0002-ad-hoc-signed-outside-the-app-store.md)). Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway** ([Apple's instructions](https://support.apple.com/en-us/102445)).
+4. The graphs appear in the menu bar. To keep them there, turn on **Settings › Start at login** in the Panel.
 
-## Updates
+**Updating:** the app can't update itself yet. Download the new version and replace the old one. Self-update is built and waits on a signing key ([ADR 0005](docs/adr/0005-releases-and-self-update.md)).
 
-The app checks for updates daily and offers one in the Panel; nothing installs until you click Update and Relaunch. The gear menu has Check for Updates…, the daily check, and Include Prereleases: every push to `main` publishes a prerelease, and the five newest are kept. Updates are verified with an EdDSA key ([ADR 0005](docs/adr/0005-releases-and-self-update.md)). 1.0 shipped before that key existed, so it can't update itself: install the next release by hand once, and updates work from there. An administrator can turn them off with a configuration profile ([ADR 0006](docs/adr/0006-managed-updates.md)).
+<details><summary>From a terminal</summary>
+
+`xattr -dr com.apple.quarantine /Applications/Blinkengraphs.app` allows the app without System Settings. `gh attestation verify blinkengraphs-<version>-mac.zip -R reconbot/blinkengraphs-mac` checks that this repository's release workflow built it.
+
+</details>
+
+## Using it
+
+- Click the graphs to open the Panel. Click the Verdict to see each check it made, in order.
+- Right-click or Control-click them for Open, Settings and Quit. Quit is also at the bottom right of the Panel, or ⌘Q while it's open.
+- **System** shows CPU per core, memory, disk and processes. **Network** shows latency by ping, HTTPS and DNS, a trace of each hop, and your public address.
+- **Settings** has the Light and Dark Themes, and can add your own.
+
+<p align="center">
+  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-isp-loss-network.png" width="320" alt="The Network tab: latency, throughput, and a graph for each router on the way, showing where loss begins">
+  &nbsp;
+  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-idle-overview-light.png" width="380" alt="The Overview in light mode: All clear">
+</p>
+
+If macOS asks to let blinkengraphs find devices on your local network, allow it: that is how it checks your router. Blocked checks show as denied, never as loss.
 
 ## Command line
 
-Settings › Install Command Line Tool… puts `blinkengraphs`, and the short `blinken`, in `/usr/local/bin` ([ADR 0009](docs/adr/0009-command-line.md)).
+**Settings › Install Command Line Tool…** puts `blinkengraphs`, and the short `blinken`, in `/usr/local/bin` ([ADR 0009](docs/adr/0009-command-line.md)). Start with `blinkengraphs status`, or `blinkengraphs probe example.com` for a live graph in the terminal.
+
+<details><summary>Every command</summary>
 
 | Command | Does |
 |---|---|
@@ -45,7 +83,21 @@ Settings › Install Command Line Tool… puts `blinkengraphs`, and the short `b
 | `blinkengraphs version` | its version and the running app's |
 | `blinkengraphs quit` | save and close the app |
 
-## Build
+</details>
+
+## Repositories
+
+| Repo | Contents |
+|---|---|
+| [blinkengraphs](https://github.com/reconbot/blinkengraphs) | Start here: what it is, downloads, and the shared spec |
+| [blinkengraphs-win](https://github.com/reconbot/blinkengraphs-win) | Windows 11 app and command line (Rust) |
+| [blinkengraphs-mac](https://github.com/reconbot/blinkengraphs-mac) | macOS menu bar app and command line (Swift) |
+| [blinkengraphs-ios](https://github.com/reconbot/blinkengraphs-ios) | iPhone, iPad and Apple TV app (Swift) |
+| [blinkengraphs-kit](https://github.com/reconbot/blinkengraphs-kit) | Swift package the Apple apps share |
+
+A Linux command line is planned.
+
+## For developers
 
 ```sh
 git submodule update --init
@@ -56,23 +108,10 @@ swift format lint --strict -r App CLI Shared MacMetrics
 scripts/kit-vectors.sh                  # the shared core against this app's spec pin
 ```
 
-## Scope
+Built with Swift, SwiftUI and AppKit, and distributed outside the Mac App Store because the App Sandbox blocks the per-process view. The vocabulary, Verdict rules, test vectors and design tokens come from the [spec](https://github.com/reconbot/blinkengraphs); the rules code is [blinkengraphs-kit](https://github.com/reconbot/blinkengraphs-kit), shared with iOS, and CI runs the spec's vectors against it. Decisions are in [`docs/adr/`](docs/adr/).
 
-- Meters in the menu bar (`NSStatusItem`): CPU (a bar per core), memory pressure, network, disk, latency.
-- A Panel with history graphs, latency probes, the hop trace and the top processes.
-- Built natively with Swift, SwiftUI and AppKit.
-- Distributed outside the Mac App Store, because the App Sandbox blocks the per-process view.
+Every push to `main` publishes a prerelease and renders these screenshots from demo data ([ADR 0010](docs/adr/0010-ci-screenshots.md)).
 
-## Spec
+## License
 
-The vocabulary, Verdict rules, test vectors and design tokens live in [reconbot/blinkengraphs](https://github.com/reconbot/blinkengraphs). The rules code is shared with iOS through [blinkengraphs-kit](https://github.com/reconbot/blinkengraphs-kit), and this app's CI runs the spec's vectors against it.
-
-## Repositories
-
-| Repo | Contents |
-|---|---|
-| [blinkengraphs](https://github.com/reconbot/blinkengraphs) | Landing page and shared spec |
-| [blinkengraphs-win](https://github.com/reconbot/blinkengraphs-win) | Windows 11 app (Rust) |
-| [blinkengraphs-mac](https://github.com/reconbot/blinkengraphs-mac) | macOS menu bar app |
-| [blinkengraphs-ios](https://github.com/reconbot/blinkengraphs-ios) | iOS network diagnosis app |
-| [blinkengraphs-kit](https://github.com/reconbot/blinkengraphs-kit) | Swift package shared by the iOS and macOS apps |
+[MIT](LICENSE)

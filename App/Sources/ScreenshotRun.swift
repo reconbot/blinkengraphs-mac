@@ -95,6 +95,12 @@ enum ScreenshotRun {
         exit(0)
     }
 
+    /// Draws at 2×, as a Retina display does. The CI runner's display is 1×, and text drawn for it
+    /// is only enlarged by a bigger bitmap.
+    private final class RetinaWindow: NSWindow {
+        override var backingScaleFactor: CGFloat { 2 }
+    }
+
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
     private static func render(
         monitor: Monitor, tab: PanelTab, appearance: Appearance, hover: Double? = nil, hopHover: Double? = nil,
@@ -110,7 +116,7 @@ enum ScreenshotRun {
             .environment(\.hopHoverPreview, hopHover))
         host.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
         let size = host.fittingSize
-        let window = NSWindow(
+        let window = RetinaWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = host.appearance
         window.contentView = host
@@ -118,8 +124,17 @@ enum ScreenshotRun {
         host.layoutSubtreeIfNeeded()
         // Two passes of the run loop let SwiftUI settle before capture.
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
-        host.cacheDisplay(in: host.bounds, to: rep)
+        // Settling can shrink the Panel, so the picture takes its size from the view now.
+        let bounds = host.bounds
+        let scale = window.backingScaleFactor
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int((bounds.width * scale).rounded(.up)),
+                pixelsHigh: Int((bounds.height * scale).rounded(.up)), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return }
+        rep.size = bounds.size
+        host.cacheDisplay(in: bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 
