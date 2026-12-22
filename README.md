@@ -111,3 +111,7 @@ scripts/kit-vectors.sh                  # the shared core against this app's spe
 Built with Swift, SwiftUI and AppKit, and distributed outside the Mac App Store because the App Sandbox blocks the per-process view. The vocabulary, Verdict rules, test vectors and design tokens come from the [spec](https://github.com/reconbot/blinkengraphs); the rules code is [blinkengraphs-kit](https://github.com/reconbot/blinkengraphs-kit), shared with iOS, and CI runs the spec's vectors against it. Decisions are in [`docs/adr/`](docs/adr/).
 
 Every push to `main` publishes a prerelease and renders these screenshots from demo data ([ADR 0010](docs/adr/0010-ci-screenshots.md)).
+
+## License
+
+[MIT](LICENSE)
