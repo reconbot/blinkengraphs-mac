@@ -10,12 +10,7 @@ enum AppSettings {
         static let themeDark = "theme.dark"
         static let processSort = "panel.processSort"
         static let range = "panel.range"
-        /// Whether the CPU Meter draws the cpu Probe's `cores` series (spec `rules/probe.md`).
-        static let meterCores = "meter.cpu.cores"
     }
-
-    /// On unless turned off: local Probes put every series on their Meter by default.
-    static var meterCores: Bool { UserDefaults.standard.object(forKey: Key.meterCores) as? Bool ?? true }
 
     static var appearance: Appearance {
         UserDefaults.standard.string(forKey: Key.appearance).flatMap(Appearance.init(rawValue:))
