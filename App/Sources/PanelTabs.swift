@@ -62,10 +62,16 @@ struct OverviewTab: View {
     private func tile(_ s: Monitor.Section) -> some View {
         Card {
             Text(s.rawValue).font(.caption.weight(.semibold)).foregroundStyle(palette.section(s.name))
-            Text(s == .network ? Format.rate((monitor.reading?.net.down ?? 0) + (monitor.reading?.net.up ?? 0)) : headline(s))
-                .font(.callout.weight(.semibold)).monospacedDigit()
-                .foregroundStyle(tileColor(s))
-                .lineLimit(1).minimumScaleFactor(0.7)
+            // A value scaled down to fit has a shorter line; the hidden one keeps every tile's height.
+            Text(verbatim: "0").hidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .leadingFirstTextBaseline) {
+                    Text(headline(s))
+                        .monospacedDigit()
+                        .foregroundStyle(tileColor(s))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .font(.callout.weight(.semibold))
             // Each core now, muted, behind the history line in the text color with a halo, so the
             // line reads over any bar and neither relies on hue alone.
             let cores = s == .cpu ? monitor.reading?.detail.cores ?? [] : []
@@ -90,7 +96,7 @@ struct OverviewTab: View {
         case .cpu: Format.percent(monitor.reading?.cpu.busy)
         case .memory: Format.percent(monitor.reading?.memoryUsed.map { $0 * 100 })
         case .disk: Format.percent((monitor.reading?.disk.disks ?? []).map(\.busy).max())
-        case .network: ""
+        case .network: Format.rate((monitor.reading?.net.down ?? 0) + (monitor.reading?.net.up ?? 0))
         case .latency: monitor.latencyReadout
         }
     }
