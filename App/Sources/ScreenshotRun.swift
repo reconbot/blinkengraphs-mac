@@ -118,7 +118,15 @@ enum ScreenshotRun {
         host.layoutSubtreeIfNeeded()
         // Two passes of the run loop let SwiftUI settle before capture.
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        // At 2×, as a Retina display shows it: the CI runner's own display is 1×.
+        let scale = 2.0
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int((size.width * scale).rounded(.up)),
+                pixelsHigh: Int((size.height * scale).rounded(.up)), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return }
+        rep.size = size
         host.cacheDisplay(in: host.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
