@@ -93,7 +93,7 @@ final class StatusBar: NSObject {
         let dark = item.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         item.button?.image = Self.meters(
             monitor.history, pressure: monitor.reading?.memory.pressure,
-            cores: AppSettings.meterCores ? monitor.reading?.detail.cores : nil,
+            cores: monitor.reading?.detail.cores,
             palette: ThemeStore.shared.palette(dark: dark))
         item.button?.toolTip = monitor.findings.first?.headline
     }
