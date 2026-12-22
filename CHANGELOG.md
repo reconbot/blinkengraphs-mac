@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.5.0...v1.6.0) (2026-12-22)
+
+
+### Features
+
+* **panel:** the Panel is the only window ([#44](https://github.com/reconbot/blinkengraphs-mac/issues/44)) ([bd280bd](https://github.com/reconbot/blinkengraphs-mac/commit/bd280bd4562b97c3511a2869044e53257d02d1ff))
+
+
+### Bug Fixes
+
+* **panel:** a tile whose value shrinks to fit keeps its height ([#47](https://github.com/reconbot/blinkengraphs-mac/issues/47)) ([325653f](https://github.com/reconbot/blinkengraphs-mac/commit/325653f2ab1a37fc68c4c2e7e3184a7d99f028e0))
+
 ## [1.5.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.4.0...v1.5.0) (2026-12-22)
 
 
