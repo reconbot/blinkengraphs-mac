@@ -19,8 +19,7 @@ struct Fixture: Decodable {
 }
 
 /// `Blinkengraphs --screenshots <scenarios dir> <out dir>`: renders the menu bar Meters, the
-/// Panel's tabs and the Network window for every scenario in dark and light, then Settings and
-/// the app icon once; writes PNGs and an index.md, and exits. CI runs it on every push
+/// Panel's tabs for every scenario in dark and light, then Settings and the app icon once; writes PNGs and an index.md, and exits. CI runs it on every push
 /// (docs/adr/0010), as Windows and iOS render theirs.
 @MainActor
 enum ScreenshotRun {
@@ -34,11 +33,9 @@ enum ScreenshotRun {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         // Ranged graphs show the fixture's two minutes.
         UserDefaults.standard.set(GraphRange.oneMinute.rawValue, forKey: AppSettings.Key.range)
-        UserDefaults.standard.set(GraphRange.oneMinute.rawValue, forKey: AppSettings.Key.networkRange)
         let files = ((try? FileManager.default.contentsOfDirectory(at: scenarios, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        var index =
-            "| Scenario | Menu bar | Overview | System | Network | Network window | Rules |\n|---|---|---|---|---|---|---|\n"
+        var index = "| Scenario | Menu bar | Overview | System | Network | Rules |\n|---|---|---|---|---|---|\n"
         var hovers: [String] = []
         for file in files {
             // A scenario that doesn't decode fails the run, rather than leaving a row out unseen.
@@ -65,13 +62,6 @@ enum ScreenshotRun {
                     if appearance == .dark { cells.append("![\(fixture.caption), \(tab.rawValue)](\(name))") }
                 }
             }
-            for appearance in [Appearance.dark, .light] {
-                let name = "network-window-\(fixture.name)\(appearance == .light ? "-light" : "").png"
-                render(
-                    Themed { NetworkWindow.Screen(monitor: monitor) }, size: NSSize(width: 560, height: 1900),
-                    appearance: appearance, to: out.appendingPathComponent(name))
-                if appearance == .dark { cells.append("![\(fixture.caption), Network window](\(name))") }
-            }
             let rules = "panel-\(fixture.name)-rules.png"
             render(monitor: monitor, tab: .network, appearance: .dark, walkOpen: true, to: out.appendingPathComponent(rules))
             cells.append("![\(fixture.caption), Network with the rules open](\(rules))")
@@ -82,20 +72,13 @@ enum ScreenshotRun {
                 render(monitor: monitor, tab: tab, appearance: .dark, hover: 0.7, to: out.appendingPathComponent(name))
                 hovers.append("![\(fixture.caption), \(tab.rawValue), hovered](\(name))")
             }
-            let name = "hover-\(fixture.name)-network-window.png"
-            render(
-                Themed { NetworkWindow.Screen(monitor: monitor) }.environment(\.graphHoverPreview, 0.7),
-                size: NSSize(width: 560, height: 1900), appearance: .dark, to: out.appendingPathComponent(name))
-            hovers.append("![\(fixture.caption), Network window, hovered](\(name))")
             let hops = "hover-\(fixture.name)-hops.png"
-            render(
-                Themed { NetworkWindow.Screen(monitor: monitor) }.environment(\.hopHoverPreview, 0.5),
-                size: NSSize(width: 560, height: 1900), appearance: .dark, to: out.appendingPathComponent(hops))
+            render(monitor: monitor, tab: .network, appearance: .dark, hopHover: 0.5, to: out.appendingPathComponent(hops))
             hovers.append("![\(fixture.caption), Hop Trace, hovered](\(hops))")
         }
-        index += "\n| Hovered: System | Network | Network window | Hop Trace |\n|---|---|---|---|\n"
-        for row in stride(from: 0, to: hovers.count, by: 4) {
-            index += "| " + hovers[row..<min(row + 4, hovers.count)].joined(separator: " | ") + " |\n"
+        index += "\n| Hovered: System | Network | Hop Trace |\n|---|---|---|\n"
+        for row in stride(from: 0, to: hovers.count, by: 3) {
+            index += "| " + hovers[row..<min(row + 3, hovers.count)].joined(separator: " | ") + " |\n"
         }
         // Settings and the app icon read no scenario, so each renders once.
         let monitor = Monitor()
@@ -114,23 +97,19 @@ enum ScreenshotRun {
 
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
     private static func render(
-        monitor: Monitor, tab: PanelTab, appearance: Appearance, hover: Double? = nil, walkOpen: Bool = false, to url: URL
+        monitor: Monitor, tab: PanelTab, appearance: Appearance, hover: Double? = nil, hopHover: Double? = nil,
+        walkOpen: Bool = false, to url: URL
     ) {
-        render(
-            Themed {
+        UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
+        let host = NSHostingView(
+            rootView: Themed {
                 PanelView(
                     monitor: monitor, updates: Updates(offline: true), selection: PanelSelection(tab, walkOpen: walkOpen))
             }
-            .environment(\.graphHoverPreview, hover),
-            size: nil, appearance: appearance, to: url)
-    }
-
-    /// `size` nil fits the view; the Network window scrolls, so it takes a tall fixed one.
-    private static func render(_ root: some View, size fixed: NSSize?, appearance: Appearance, to url: URL) {
-        UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
-        let host = NSHostingView(rootView: root)
+            .environment(\.graphHoverPreview, hover)
+            .environment(\.hopHoverPreview, hopHover))
         host.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
-        let size = fixed ?? host.fittingSize
+        let size = host.fittingSize
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = host.appearance

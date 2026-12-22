@@ -50,14 +50,13 @@ final class StatusBar: NSObject {
         popover.contentViewController?.view.window?.makeKey()
     }
 
-    /// Windows' tray menu: Open, Network, Settings, then Quit (win app/src/win.rs).
+    /// Windows' tray menu: Open, Settings, then Quit (win app/src/win.rs).
     private func showMenu() {
         guard let button = item.button else { return }
         popover.performClose(nil)
         let menu = NSMenu()
         for (title, action) in [
-            ("Open blinkengraphs", #selector(openOverview)), ("Network Window", #selector(openNetwork)),
-            ("Settings…", #selector(openSettings)),
+            ("Open blinkengraphs", #selector(openOverview)), ("Settings…", #selector(openSettings)),
         ] {
             menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
         }
@@ -70,8 +69,6 @@ final class StatusBar: NSObject {
         selection.tab = .overview
         open()
     }
-
-    @objc private func openNetwork() { NetworkWindow.open(monitor: monitor) }
 
     @objc private func openSettings() {
         selection.tab = .settings

@@ -2,7 +2,7 @@
 
 **Status:** accepted
 
-The owner asked for screenshots in CI like Windows' ([win ADR 0004](https://github.com/reconbot/blinkengraphs-win/blob/main/docs/adr/0004-ci-screenshots-from-headless-rendering.md)) and iOS's. `Blinkengraphs --screenshots <scenarios> <out>` loads each of the spec's `fixtures/scenarios`, feeds its series to the Monitor as Meters, History and a Reading, judges the Verdict on the last values, and renders the menu bar Meters, Overview, System, Network and the Network window, in dark and light, to PNG with an `index.md`. Settings and the app icon read no scenario, so they render once. Then it exits.
+The owner asked for screenshots in CI like Windows' ([win ADR 0004](https://github.com/reconbot/blinkengraphs-win/blob/main/docs/adr/0004-ci-screenshots-from-headless-rendering.md)) and iOS's. `Blinkengraphs --screenshots <scenarios> <out>` loads each of the spec's `fixtures/scenarios`, feeds its series to the Monitor as Meters, History and a Reading, judges the Verdict on the last values, and renders the menu bar Meters, Overview, System and Network, in dark and light, to PNG with an `index.md`. Settings and the app icon read no scenario, so they render once. Then it exits.
 
 - **Offscreen window, not `ImageRenderer`:** `ImageRenderer` draws AppKit-backed controls, such as segmented pickers and menus, as placeholders. An `NSHostingView` in a borderless window, captured with `cacheDisplay`, draws them as on screen. The `macos-26` runner has a window server.
 - **Fixtures hold no processes**, so the run invents five that fit the scenario's load. The Verdict is the rules' own, unsettled, since a fixture has no clock to settle on.

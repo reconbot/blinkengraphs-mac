@@ -2,7 +2,7 @@ import BlinkengraphsCore
 import SwiftUI
 
 /// The Path (spec rules/path.md): this Mac, the Gateway, the ISP and the target in one line,
-/// drawn in the Panel's Overview and the Network window. Each segment takes the color of the
+/// drawn in the Panel's Overview. Each segment takes the color of the
 /// stop it reaches, so where the loss starts shows where the fault is.
 struct PathStrip: View {
     let line: PathLine
@@ -55,6 +55,6 @@ struct PathStrip: View {
 
     private func detail(_ s: PathLine.Stop) -> String {
         guard let loss = s.loss else { return link ?? "" }
-        return "\(s.rttMs.map { "\(RTT.display($0)) ms" } ?? "—") · \(NetworkWindow.percent(loss))"
+        return "\(s.rttMs.map { "\(RTT.display($0)) ms" } ?? "—") · \(Format.percent(loss * 100))"
     }
 }
