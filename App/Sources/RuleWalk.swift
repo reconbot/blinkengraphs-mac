@@ -14,7 +14,7 @@ struct RuleWalk: View {
             Text("The rules in the order the Verdict checks them, over the last \(window) s:")
                 .font(.caption2)
                 .foregroundStyle(palette.textWeak)
-            ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+            ForEach(shown) { step in
                 Divider()
                 row(step, window: window)
             }
@@ -24,14 +24,20 @@ struct RuleWalk: View {
         .background(color.opacity(0.12), in: .rect(cornerRadius: palette.style.cornerRadius))
     }
 
+    /// The steps the walk came to. The two before the rules show only when the walk ended there.
+    private var shown: [RuleStep] {
+        steps.filter { $0.outcome == .fired || $0.outcome != .unreached && ![.measuring, .evidence].contains($0.id) }
+    }
+
     /// The Verdict's color, so the walk reads as part of it.
-    private var color: Color { monitor.findings.first.map { palette.severity($0.severity) } ?? palette.textWeak }
+    private var color: Color { palette.finding(monitor.findings.first) }
 
     private func row(_ step: RuleStep, window: Int) -> some View {
         let (mark, tint): (String, Color) =
             switch step.outcome {
             case .passed: ("✓", palette.severity(.ok))
-            case .skipped: ("–", palette.textWeak)
+            case .skipped, .unreached: ("–", palette.textWeak)
+            case .fired where step.finding?.judges == false: ("…", palette.textWeak)
             case .fired: ("!", palette.severity(.warn))
             }
         return HStack(alignment: .top, spacing: 8) {

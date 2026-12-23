@@ -299,6 +299,7 @@ final class Monitor {
         let n = f.cpu.count
         let link = Link(interface: name, gateway: "192.168.1.1")
         measurements.setPath(link: link, up: true, viaVPN: false, at: end - Double(n) * f.intervalS)
+        measurements.resume(at: end - Double(n) * f.intervalS)
         var random = Seeded()
         let fullNet = 12_500_000.0  // 100 Mbit/s fills the Network Meter.
         for i in 0..<n {
@@ -336,6 +337,7 @@ final class Monitor {
         // Documentation addresses (RFC 3849), as the IPv6 Probes that reply imply an IPv6 path.
         measurements.setPublicAddress(.init(state: .single, address: "2001:db8::24"), family: .ipv6, lookedUpOn: link)
         measurements.advance(now: end)
+        measurements.judgeSettled(now: end)
         let shot = measurements.snapshot(now: end)
         fixture = measurements
         fixtureShot = shot
@@ -345,7 +347,6 @@ final class Monitor {
             satisfied: true, link: link, interfaceName: name, gateway: link.gateway, ipv4: true, ipv6: true)
         state.kind = kind
         route = state
-        // The rules' own Findings: Settling needs time the fixture doesn't run.
         shown = shot.findings
         processes = rows
         followedAdapter = name

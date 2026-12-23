@@ -15,7 +15,7 @@ packages:
   # Keep in step with MacMetrics/Package.swift; scripts/kit-vectors.sh reads this version.
   BlinkengraphsKit:
     url: https://github.com/reconbot/blinkengraphs-kit
-    exactVersion: 5.0.0
+    exactVersion: 6.0.0
   MacMetrics:
     path: MacMetrics
   Releases:
