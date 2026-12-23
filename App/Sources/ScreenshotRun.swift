@@ -1,6 +1,7 @@
 import AppKit
 import BlinkengraphsCore
 import MacMetrics
+import Releases
 import SwiftUI
 
 /// A spec fixture scenario (spec fixtures/scenarios): normalized 0–1 series, one per second.
@@ -88,12 +89,53 @@ enum ScreenshotRun {
             render(monitor: monitor, tab: .settings, appearance: appearance, to: out.appendingPathComponent(name))
             cells.append("![Settings, \(appearance == .light ? "light" : "dark")](\(name))")
         }
+        // A newer release: folded and unfolded on the Overview, then in Settings while a check runs.
+        if let file = files.first(where: { $0.lastPathComponent.contains("idle") }),
+            let data = try? Data(contentsOf: file), let idle = try? JSONDecoder().decode(Fixture.self, from: data)
+        {
+            monitor.show(
+                idle, processes: processes(idle), name: "en0", kind: "Wi-Fi", addresses: ["192.168.1.24", "2001:db8::24"])
+        }
+        let updates = Updates(offline: true, offer: offer)
+        let checking = Updates(offline: true, offer: offer, status: .checking)
+        render(
+            monitor: monitor, tab: .overview, appearance: .dark, updates: updates,
+            to: out.appendingPathComponent("panel-update-overview.png"))
+        render(
+            monitor: monitor, tab: .overview, appearance: .dark, notesOpen: true, updates: updates,
+            to: out.appendingPathComponent("panel-update-changes.png"))
+        render(
+            monitor: monitor, tab: .settings, appearance: .dark, updates: updates,
+            to: out.appendingPathComponent("panel-update-settings.png"))
+        render(
+            monitor: monitor, tab: .settings, appearance: .dark, updates: checking,
+            to: out.appendingPathComponent("panel-update-checking.png"))
         icon(to: out.appendingPathComponent("app-icon.png"))
         cells.append("![App icon](app-icon.png)")
         index += "\n| Settings | Settings, light | App icon |\n|---|---|---|\n| " + cells.joined(separator: " | ") + " |\n"
+        index += "\n| Update on the Overview | What's New | Settings | Checking |\n|---|---|---|---|\n| "
+        index += ["overview", "changes", "settings", "checking"].map { "![Update, \($0)](panel-update-\($0).png)" }
+            .joined(separator: " | ")
+        index += " |\n"
         try? index.write(to: out.appendingPathComponent("index.md"), atomically: true, encoding: .utf8)
         exit(0)
     }
+
+    /// A newer release, with the notes of the two since the running one.
+    private static let offer = Offer(
+        version: "99.1.0", page: URL(string: "https://github.com/reconbot/blinkengraphs-mac/releases")!,
+        notes: [
+            Notes(
+                version: "99.1.0",
+                groups: [
+                    .init(
+                        title: "Features",
+                        items: ["A latency graph under each Hop", "The CPU Meter draws one bar per logical CPU"])
+                ]),
+            Notes(
+                version: "99.0.1",
+                groups: [.init(title: "Bug Fixes", items: ["A tile whose value shrinks to fit keeps its height"])]),
+        ])
 
     /// Draws at 2×, as a Retina display does. The CI runner's display is 1×, and text drawn for it
     /// is only enlarged by a bigger bitmap.
@@ -104,13 +146,14 @@ enum ScreenshotRun {
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
     private static func render(
         monitor: Monitor, tab: PanelTab, appearance: Appearance, hover: Double? = nil, hopHover: Double? = nil,
-        walkOpen: Bool = false, to url: URL
+        walkOpen: Bool = false, notesOpen: Bool = false, updates: Updates = Updates(offline: true), to url: URL
     ) {
         UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
         let host = NSHostingView(
             rootView: Themed {
                 PanelView(
-                    monitor: monitor, updates: Updates(offline: true), selection: PanelSelection(tab, walkOpen: walkOpen))
+                    monitor: monitor, updates: updates,
+                    selection: PanelSelection(tab, walkOpen: walkOpen, notesOpen: notesOpen))
             }
             .environment(\.graphHoverPreview, hover)
             .environment(\.hopHoverPreview, hopHover))

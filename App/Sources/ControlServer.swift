@@ -87,7 +87,7 @@ final class ControlServer {
         case .hello: break
         case .status: reply.status = StatusReport.json(monitor)
         case .checkForUpdates:
-            if updates.enabled { updates.check() } else { reply.error = "this build doesn't update itself" }
+            if updates.installs { updates.install() } else { reply.error = "this build doesn't update itself" }
         case .quit:
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
