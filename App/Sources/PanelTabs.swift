@@ -575,12 +575,15 @@ struct SettingsTab: View {
                 CardHeader(title: "Updates")
                 if updates.managed {
                     Text("Turned off by your organization's policy").foregroundStyle(palette.textWeak)
-                } else if !updates.enabled {
-                    Text("This build doesn't update itself").foregroundStyle(palette.textWeak)
                 } else {
+                    HStack {
+                        UpdateStatus(updates: updates)
+                        Spacer()
+                        Button("Check Now") { updates.check() }.disabled(updates.status == .checking)
+                    }
+                    if let offer = updates.offer { UpdateOffer(updates: updates, offer: offer) }
                     Toggle("Check for updates automatically", isOn: $updates.automaticallyChecks)
                     Toggle("Include prereleases", isOn: $updates.includePrereleases)
-                    Button("Check for Updates…") { updates.check() }.disabled(!updates.canCheck)
                 }
             }
             .font(.callout)

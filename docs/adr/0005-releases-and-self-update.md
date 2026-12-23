@@ -1,6 +1,6 @@
 # Releases and self-update follow Windows: a prerelease per push, Sparkle with an EdDSA key
 
-**Status:** accepted
+**Status:** accepted; [ADR 0015](0015-the-app-finds-updates-itself.md) replaces how an update is found and offered
 
 The owner asked for a release pipeline comparable to Windows and automatic updates, with code signing left for later ([ADR 0002](0002-ad-hoc-signed-outside-the-app-store.md)). This mirrors [win ADR 0027](https://github.com/reconbot/blinkengraphs-win/blob/main/docs/adr/0027-one-version-everywhere.md) and [win ADR 0028](https://github.com/reconbot/blinkengraphs-win/blob/main/docs/adr/0028-auto-update.md) where macOS allows.
 

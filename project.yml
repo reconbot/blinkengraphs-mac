@@ -18,6 +18,8 @@ packages:
     exactVersion: 5.0.0
   MacMetrics:
     path: MacMetrics
+  Releases:
+    path: Releases
   # Self-update (docs/adr/0005).
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
@@ -61,6 +63,7 @@ targets:
       - package: BlinkengraphsKit
         product: BlinkengraphsNet
       - package: MacMetrics
+      - package: Releases
       - package: Sparkle
       # The command line ships inside the app, beside nothing it could collide with: a
       # case-insensitive volume would take Contents/MacOS/blinkengraphs for the app's own

@@ -18,9 +18,12 @@ final class PanelSelection {
     var tab: PanelTab
     /// The Verdict's rule walk is unfolded under it.
     var walkOpen: Bool
-    init(_ tab: PanelTab = .overview, walkOpen: Bool = false) {
+    /// The change log is unfolded in the Overview's update offer.
+    var notesOpen: Bool
+    init(_ tab: PanelTab = .overview, walkOpen: Bool = false, notesOpen: Bool = false) {
         self.tab = tab
         self.walkOpen = walkOpen
+        self.notesOpen = notesOpen
     }
 }
 
@@ -47,8 +50,8 @@ struct PanelView: View {
             if selection.walkOpen, selection.tab != .settings, let walk = monitor.network?.walk, !walk.isEmpty {
                 RuleWalk(monitor: monitor, steps: walk)
             }
-            if let version = updates.available {
-                UpdateOffer(version: version) { updates.check() }
+            if selection.tab == .overview, let offer = updates.offer {
+                UpdateOffer(updates: updates, offer: offer, open: $selection.notesOpen)
             }
             switch selection.tab {
             case .overview: OverviewTab(monitor: monitor, open: { selection.tab = $0 })
@@ -202,24 +205,6 @@ struct SignInButton: View {
             .tint(tint)
             .help("Open the network's sign-in page in your browser")
         }
-    }
-}
-
-/// Offered, never installed unasked (docs/adr/0005).
-private struct UpdateOffer: View {
-    let version: String
-    let install: () -> Void
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        HStack {
-            Label("blinkengraphs \(version) is available", systemImage: "arrow.down.circle.fill")
-            Spacer()
-            Button("Update and Relaunch…", action: install).buttonStyle(.borderedProminent).tint(palette.accent)
-        }
-        .font(.callout)
-        .padding(10)
-        .background(palette.accent.opacity(0.15), in: .rect(cornerRadius: palette.style.cornerRadius))
     }
 }
 

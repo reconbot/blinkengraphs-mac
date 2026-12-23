@@ -46,7 +46,7 @@ jobs:
     container: swift:6.4.3-noble
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: swift format lint --strict --recursive App CLI Shared MacMetrics
+      - run: swift format lint --strict --recursive App CLI Shared MacMetrics Releases
 
   scripts:
     name: Release scripts
@@ -65,6 +65,7 @@ jobs:
         with:
           submodules: true
       - run: swift test --package-path MacMetrics
+      - run: swift test --package-path Releases
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Build, universal and ad-hoc signed
