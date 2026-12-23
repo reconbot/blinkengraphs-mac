@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.6.0...v1.7.0) (2026-12-23)
+
+
+### Features
+
+* **panel:** the Overview offers a newer release with its change log ([#49](https://github.com/reconbot/blinkengraphs-mac/issues/49)) ([131ffb3](https://github.com/reconbot/blinkengraphs-mac/commit/131ffb39ffa39fa69bda896d00621830a3619f4b))
+* the Verdict is never green unmeasured ([#48](https://github.com/reconbot/blinkengraphs-mac/issues/48)) ([c17b0d3](https://github.com/reconbot/blinkengraphs-mac/commit/c17b0d34e60fd420bd6ceaf16cbb0510f36d57ac))
+
 ## [1.6.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.5.0...v1.6.0) (2026-12-22)
 
 
