@@ -160,8 +160,8 @@ struct VerdictBanner: View {
             }
             ForEach(Array(findings.enumerated()), id: \.offset) { i, f in
                 HStack(alignment: .firstTextBaseline) {
-                    Label(f.headline, systemImage: f.severity == .ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(palette.severity(f.severity))
+                    Label(f.headline, systemImage: f.symbol)
+                        .foregroundStyle(palette.finding(f))
                         .font(i == 0 ? .headline : .subheadline)
                     if i == 0, let walkOpen {
                         Spacer()
@@ -176,12 +176,12 @@ struct VerdictBanner: View {
                     }
                 }
             }
-            SignInButton(findings: findings, url: signIn, tint: findings.first.map { palette.severity($0.severity) })
+            SignInButton(findings: findings, url: signIn, tint: findings.first.map(palette.finding))
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            (findings.first.map { palette.severity($0.severity) } ?? palette.textWeak).opacity(0.12),
+            palette.finding(findings.first).opacity(0.12),
             in: .rect(cornerRadius: palette.style.cornerRadius))
     }
 }

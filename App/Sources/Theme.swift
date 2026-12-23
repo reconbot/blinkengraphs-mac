@@ -32,6 +32,9 @@ struct Palette: Sendable {
 
     func color(_ path: String) -> Color { tokens.ui(path) }
     func severity(_ s: Severity) -> Color { color(s.token) }
+    /// A Finding's color. Paused and Checking judge nothing, so they never take the green of All
+    /// clear (spec rules/verdict-state.md); nor does a missing Verdict.
+    func finding(_ f: Finding?) -> Color { f.map { $0.judges ? severity($0.severity) : textWeak } ?? textWeak }
     func section(_ name: String) -> Color { color("color.section.\(name)") }
     /// The Section colour a Probe's line takes by its ProbeLayout slot, so it keeps its colour
     /// when others change; the same order as iOS.
@@ -175,5 +178,18 @@ struct Swatches: View {
         .padding(3)
         .background(palette.background, in: .capsule)
         .overlay(Capsule().strokeBorder(palette.accent, lineWidth: 1))
+    }
+}
+
+extension Finding {
+    /// Whether it says something about the network or this Mac, as Paused and Checking don't.
+    var judges: Bool { domain != .paused && domain != .checking }
+
+    var symbol: String {
+        switch domain {
+        case .paused: "pause.circle.fill"
+        case .checking: "ellipsis.circle.fill"
+        default: severity == .ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+        }
     }
 }

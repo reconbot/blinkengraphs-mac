@@ -66,7 +66,9 @@ enum StatusCommand {
         let findings = o["findings"] as? [[String: Any]] ?? []
         if findings.isEmpty { lines.append("Diagnostics are off") }
         for f in findings {
-            let mark = ["Ok": "✓", "Warn": "!", "Crit": "✗"][f["severity"] as? String ?? ""] ?? "·"
+            // Paused and Checking judge nothing, so they get no tick (spec rules/verdict-state.md).
+            let judges = !["Paused", "Checking"].contains(f["domain"] as? String ?? "")
+            let mark = judges ? ["Ok": "✓", "Warn": "!", "Crit": "✗"][f["severity"] as? String ?? ""] ?? "·" : "·"
             lines.append("\(mark) \(f["headline"] as? String ?? "")")
         }
         let s = o["sections"] as? [String: [String: Any]] ?? [:]
