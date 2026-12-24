@@ -7,7 +7,7 @@ The owner asked for a release pipeline comparable to Windows and automatic updat
 ## Versions
 
 - **Releases**: release-please cuts tag `v1.0.0` as a draft; `release.yml` attaches `blinkengraphs-1.0.0-mac.zip`, then publishes.
-- **Each other push to `main`** publishes prerelease `v1.0.0-prerelease.123` of the version release-please has pending (else the last release's next patch), plus the workflow run number. The five newest are kept.
+- **Each other push to `main`** (but see [ADR 0016](0016-each-ci-run-earns-its-minutes.md)) publishes prerelease `v1.0.0-prerelease.123` of the version release-please has pending (else the last release's next patch), plus the workflow run number. The five newest are kept.
 - **`CFBundleShortVersionString`** is that version. **`CFBundleVersion`** is the run number: it only grows, so Sparkle, which compares `CFBundleVersion`, ranks a release above every prerelease built before it. A local build says 1.
 - Each zip is one universal app (Apple silicon and Intel) with a GitHub build-provenance attestation (`gh attestation verify`).
 

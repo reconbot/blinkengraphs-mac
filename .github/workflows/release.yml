@@ -37,7 +37,11 @@ jobs:
   # number, which only grows, so Sparkle ranks a release above the prereleases before it.
   version:
     needs: release-please
-    if: ${{ !cancelled() }}
+    # A docs, ci or test commit ships the same app, so it publishes no prerelease (docs/adr/0016).
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.created == 'true'
+      || !(startsWith(github.event.head_commit.message, 'docs') || startsWith(github.event.head_commit.message, 'ci')
+      || startsWith(github.event.head_commit.message, 'test'))) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -106,6 +110,7 @@ jobs:
         with:
           name: dist
           path: dist/
+          retention-days: 3
 
   # Signs the zip for Sparkle. No checkout and no build run here: only this job sees the key.
   sign-update:
@@ -226,6 +231,7 @@ jobs:
     needs: [release-please, version, publish]
     permissions:
       contents: write
+      actions: read
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     uses: ./.github/workflows/release-screenshots.yml
     with:
