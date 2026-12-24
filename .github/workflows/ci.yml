@@ -1,9 +1,12 @@
 name: CI
 
+# What runs when, and why: docs/adr/0016.
 on:
   push:
     branches: [main]
+    paths: ['**', '!**/*.md', '!docs/**', '!.github/**', .github/workflows/ci.yml]
   pull_request:
+    paths: ['**', '!**/*.md', '!docs/**', '!.github/**', .github/workflows/ci.yml]
   workflow_dispatch:
 
 concurrency:
@@ -27,17 +30,6 @@ jobs:
           git -C spec describe --tags --exact-match HEAD
       # Behind the latest release only warns, so a spec release never turns main red.
       - run: scripts/spec-current.sh
-
-  vectors:
-    name: Spec vectors (kit at this app's pins)
-    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
-    runs-on: ubuntu-latest
-    container: swift:6.4.3-noble
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          submodules: true
-      - run: scripts/kit-vectors.sh
 
   format:
     name: swift format
@@ -66,9 +58,11 @@ jobs:
           submodules: true
       - run: swift test --package-path MacMetrics
       - run: swift test --package-path Releases
-      - run: brew install xcodegen
-      - run: xcodegen generate
-      - name: Build, universal and ad-hoc signed
+      # On main, release.yml builds the same commit, universal. Here Apple silicon alone halves the compile.
+      - if: github.event_name != 'push'
+        run: brew install xcodegen && xcodegen generate
+      - if: github.event_name != 'push'
+        name: Build for Apple silicon, ad-hoc signed
         run: >
           xcodebuild build
           -project Blinkengraphs.xcodeproj
@@ -76,15 +70,20 @@ jobs:
           -configuration Release
           -destination 'generic/platform=macOS'
           -derivedDataPath DerivedData
-      - name: app size and architectures
+          ARCHS=arm64
+      - if: github.event_name != 'push'
+        name: app size and architectures
         run: |
           app=DerivedData/Build/Products/Release/Blinkengraphs.app
           echo "Blinkengraphs.app: $(lipo -archs "$app/Contents/MacOS/Blinkengraphs"), $(du -sk "$app" | cut -f1) KB" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Zip the app
+      - if: github.event_name != 'push'
+        name: Zip the app
         run: |
           mkdir -p dist
           ditto -c -k --keepParent DerivedData/Build/Products/Release/Blinkengraphs.app dist/blinkengraphs-mac.zip
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - if: github.event_name != 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: blinkengraphs-mac
           path: dist/blinkengraphs-mac.zip
+          retention-days: 7

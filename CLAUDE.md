@@ -31,4 +31,6 @@ Commits follow Conventional Commits. Commits, PRs and comments stay free of sess
 
 Never force-push `main` once the repo has a release.
 
+A PR that changes what the app draws gets the `screenshots` label; CI renders a PR only then (ADR 0016). Batch commits into one push: each push builds.
+
 Release PRs (release-please) merge only after the owner has reviewed them and said so. Feature PRs merge when tests pass.

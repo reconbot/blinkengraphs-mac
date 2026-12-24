@@ -1,20 +1,31 @@
 name: screenshots
 on:
+  # Opt-in: these are the most expensive runs a pull request can start. The `screenshots`
+  # label renders it, then every later push until the label comes off (docs/adr/0016).
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: ['**', '!**/*.md', '!docs/**', '!.github/**', .github/workflows/screenshots.yml]
   push:
     branches: [main]
+    paths: ['**', '!**/*.md', '!docs/**', '!.github/**', .github/workflows/screenshots.yml]
+  workflow_dispatch:
 
 # A newer push to a pull request supersedes its last render. Each commit on main keeps its
 # own: the release notes show the commit a release is built from, and release-please's release
 # commit, pushed right after it, would otherwise cancel that render.
 concurrency:
-  group: screenshots-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: screenshots-${{ github.event_name == 'push' && github.sha || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'screenshots' && '-other-label' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   render:
     # A release-please release commit changes only the version and changelog of code that
     # passed on its own merge; the release workflow builds it again (docs/adr/0005).
-    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      && contains(github.event.pull_request.labels.*.name, 'screenshots')
+      && (github.event.action != 'labeled' || github.event.label.name == 'screenshots')
+      || github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ')
+      || github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -24,7 +35,7 @@ jobs:
       - run: >
           xcodebuild build -project Blinkengraphs.xcodeproj -scheme Blinkengraphs
           -configuration Release -destination 'generic/platform=macOS' -derivedDataPath DerivedData
-          ONLY_ACTIVE_ARCH=YES
+          ARCHS=arm64
       # The app renders the spec's fixture scenarios and exits (docs/adr/0010).
       - run: >
           DerivedData/Build/Products/Release/Blinkengraphs.app/Contents/MacOS/Blinkengraphs
@@ -35,10 +46,11 @@ jobs:
         with:
           name: screenshots
           path: out/
+          retention-days: 7
 
   publish:
     needs: render
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write

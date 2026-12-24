@@ -1,0 +1,27 @@
+name: Spec vectors
+
+# The kit's own CI runs its tests on every kit change. Here they check only this app's two pins,
+# kit and spec, so they run when a pin moves (docs/adr/0016).
+on:
+  pull_request:
+    paths: [spec, project.yml, MacMetrics/Package.swift, scripts/kit-vectors.sh, .github/workflows/vectors.yml]
+  push:
+    branches: [main]
+    paths: [spec, project.yml, MacMetrics/Package.swift, scripts/kit-vectors.sh, .github/workflows/vectors.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: vectors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vectors:
+    name: Spec vectors (kit at this app's pins)
+    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(main): release ')) }}"
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+      - run: scripts/kit-vectors.sh
