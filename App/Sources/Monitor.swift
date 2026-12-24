@@ -72,6 +72,8 @@ final class Monitor {
     private var shown: [Finding]?
     /// The last route reported, applied again when measuring resumes.
     @ObservationIgnored private var route: PathState?
+    /// The last Link reported per kind of adapter, applied again with the route.
+    @ObservationIgnored private var links: [LinkKind: LinkPath] = [:]
     @ObservationIgnored private var measuring = false
     private let counters = SystemCounters()
     private let snapshot = ProcessSnapshot()
@@ -79,6 +81,9 @@ final class Monitor {
     @ObservationIgnored private var last: Counters?
     @ObservationIgnored private var timer: Timer?
     private let pathMonitor = NWPathMonitor()
+    private let linkWatcher = LinkWatcher()
+    /// Diagnostics' `via` as the engine runs it.
+    @ObservationIgnored private var via = AppSettings.via
     /// The busiest network rates seen: the Network Meter's full height and the Verdict's upload_peak_bps.
     @ObservationIgnored private var peakDown = 0.0
     @ObservationIgnored private var peakUp = 0.0
@@ -86,9 +91,11 @@ final class Monitor {
 
     init() {
         engine = ProbeEngine(
-            defaults: SpecResources.defaults, config: SpecResources.defaults.probeConfig,
+            defaults: SpecResources.defaults, config: AppSettings.probeConfig,
             store: HistoryStore(directory: Monitor.historyDirectory), resumeSettle: Self.resumeSettle,
             supports: SpecResources.supports)
+        // The Followed Adapter alone is measured (docs/adr/0011).
+        engine.measuresLink = { _ in false }
     }
 
     func start() {
@@ -100,6 +107,14 @@ final class Monitor {
             Task { @MainActor in self?.apply(state) }
         }
         pathMonitor.start(queue: .main)
+        linkWatcher.start { [weak self] kind, link in
+            Task { @MainActor in
+                guard let self else { return }
+                self.links[kind] = link
+                self.engine.apply(kind, link)
+                self.showFollowed()
+            }
+        }
         observePauses()
         let interval = Double(defaults.diagnostics.intervalMs) / 1000
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
@@ -150,28 +165,47 @@ final class Monitor {
             aggregate: defaults.graphAggregate)
     }
 
-    /// The local Diagnostics member of `role`, as Diagnostics names its URL.
-    func probe(_ role: Role) -> Probe? { defaults.diagnostics.members.first { $0.role == role }?.entry.url }
+    /// The Diagnostics member of `role` as it runs, `via` included: `net://auto` follows it too.
+    func probe(_ role: Role) -> Probe? { engine.schedule.first { $0.role == role }?.probe }
 
     /// Where Sign in sends the browser: the Captive-portal member's URL, even with the member
     /// off, which a portal intercepts with its sign-in page (spec rules/verdict.md, Captive
     /// Portal). Nil unless it is plain web.
     var signInURL: URL? {
-        guard let probe = probe(.captivePortal), probe.scheme == .http || probe.scheme == .https else { return nil }
+        guard let probe = defaults.diagnostics.member(.captivePortal)?.entry.url, probe.scheme == .http || probe.scheme == .https
+        else { return nil }
         return URL(string: probe.url)
     }
 
     private func apply(_ state: PathState) {
         route = state
-        followedAdapter = state.route.interfaceName
-        followedKind = state.kind
-        addresses = state.route.interfaceName.map(InterfaceAddresses.read) ?? []
         engine.apply(state.route)
+        showFollowed()
+    }
+
+    /// The Followed Adapter: the one Diagnostics pins, else the default route's.
+    private func showFollowed() {
+        let kind = LinkKind(rawValue: via)
+        let name = kind.map { links[$0]?.link.interface } ?? route?.route.interfaceName
+        followedAdapter = name
+        followedKind = kind?.rawValue ?? route?.kind
+        addresses = name.map(InterfaceAddresses.read) ?? []
+    }
+
+    private func settingsChanged() {
+        guard AppSettings.via != via else { return }
+        via = AppSettings.via
+        engine.setConfig(AppSettings.probeConfig)
+        showFollowed()
+        // Rates counted on the adapter followed before say nothing about this one.
+        last = nil
     }
 
     private var now: Double { Date().timeIntervalSince1970 }
 
     private func step() {
+        // Polled: `blinkengraphs set` writes from another process, which posts no notification here.
+        settingsChanged()
         let counted = counters.read()
         guard let previous = last else {
             last = counted
@@ -258,6 +292,7 @@ final class Monitor {
         measuring = true
         engine.start(after: kind)
         // The engine waits for a route report after each start; the path may not change again.
+        for (kind, link) in links { engine.apply(kind, link) }
         if let route { engine.apply(route.route) }
         // Rates across a Pause mean nothing; start counting again.
         last = counters.read()

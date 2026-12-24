@@ -19,7 +19,8 @@ let usage = """
       series [--json]       each stored series, its resolutions, first and last time and row count
       probe [URL ...] [--count N] [--every S] [--plain] [--json]
                             a live latency graph per Probe and the hops of each trace://; a bare
-                            host or `gateway` is ICMP. Piped or --json: one Result record per Round
+                            host or `gateway` is ICMP; ?via=Wi-Fi or ?via=Ethernet picks the adapter.
+                            Piped or --json: one Result record per Round
       linkcheck [--raw]     a Markdown report of interfaces, routes and pinned echoes; --raw
                             keeps addresses unmasked
       get [KEY ...] [--json]
