@@ -1,4 +1,5 @@
 import BlinkengraphsCore
+import BlinkengraphsNet
 import Foundation
 
 enum SpecResources {
@@ -21,11 +22,11 @@ enum SpecResources {
         .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }?["."] ?? "unknown"
 
     /// The Probes this app runs: every local scheme, which `Monitor` samples, and the network
-    /// Probes the kit's `ProbeEngine` can send. It has no SOCKS `via`, no TCP Hop Trace and only
-    /// the DNS record types it can encode, as on iOS.
+    /// Probes the kit's `ProbeEngine` can send. A `via` names a kind of
+    /// adapter; there is no TCP Hop Trace, and only the DNS record types it can encode, as on iOS.
     static func supports(_ probe: Probe) -> Bool {
         probe.scheme.isLocal
-            || (probe.via == nil && probe.traceTCPPort == nil
+            || ((probe.via.map { via in LinkWatcher.kinds.contains { $0.rawValue == via } } ?? true) && probe.traceTCPPort == nil
                 && (probe.scheme != .dns || DNSRecord.code(probe.recordType) != nil))
     }
 

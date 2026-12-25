@@ -539,6 +539,7 @@ struct SettingsTab: View {
     @AppStorage(AppSettings.Key.appearance) private var appearance = SpecResources.defaults.appearance
     @AppStorage(AppSettings.Key.themeLight) private var light = SpecResources.defaults.theme.light
     @AppStorage(AppSettings.Key.themeDark) private var dark = SpecResources.defaults.theme.dark
+    @AppStorage(AppSettings.Key.via) private var via = SpecResources.defaults.diagnostics.via
     @State private var startAtLogin = SMAppService.mainApp.status == .enabled
     @State private var refusal: String?
     @Environment(\.palette) private var palette
@@ -563,6 +564,18 @@ struct SettingsTab: View {
                 }
                 Button("Add Theme…", action: addTheme).buttonStyle(.link)
                 if let refusal { Text(refusal).font(.caption).foregroundStyle(palette.severity(.warn)) }
+            }
+            Card {
+                CardHeader(title: "Diagnostics")
+                row("Adapter") {
+                    Picker("Adapter", selection: $via) {
+                        Text("Follow default route").tag("auto")
+                        ForEach(LinkWatcher.kinds, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+                Text("The connection every Probe and Hop Trace runs on.")
+                    .font(.caption).foregroundStyle(palette.textWeak)
             }
             Card {
                 CardHeader(title: "Startup")

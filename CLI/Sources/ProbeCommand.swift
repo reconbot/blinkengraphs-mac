@@ -12,13 +12,16 @@ enum ProbeCommand {
     struct Target {
         var probe: Probe
         var address: String?
+        /// The Link its `via` names; nil without one, or while that adapter isn't up.
+        var link: LinkPath?
         var results: [ProbeResult] = []
         var trace: HopTrace?
     }
 
     static func run(urls: [String], count: Int?, every: Double, plain: Bool, json: Bool) async {
         let defaults = SpecDefaults.defaults
-        var targets = (urls.isEmpty ? fallback : urls).map { text -> Target in
+        var targets: [Target] = []
+        for text in urls.isEmpty ? fallback : urls {
             guard let probe = parse(text, dnsQueryName: defaults.dnsQueryName) else {
                 CLI.fail(
                     "\(text): not a Probe URL; try icmp://host, tcp://host:port, dns://host, https://host/ or trace://host",
@@ -27,9 +30,17 @@ enum ProbeCommand {
             guard probe.scheme != .public, !probe.scheme.isLocal else {
                 CLI.fail("\(text): probe sends network Probes only", code: 2)
             }
-            var t = Target(probe: probe, address: address(of: probe))
+            var link: LinkPath?
+            if let via = probe.via {
+                guard let kind = LinkWatcher.kinds.first(where: { $0.rawValue == via }) else {
+                    CLI.fail("\(text): via is \(LinkWatcher.kinds.map(\.rawValue).joined(separator: " or "))", code: 2)
+                }
+                link = await LinkWatcher.current(kind)
+            }
+            let gatewayOnLink = probe.isGateway && probe.via != nil
+            var t = Target(probe: probe, address: gatewayOnLink ? link?.gateway : address(of: probe), link: link)
             if probe.scheme == .trace { t.trace = HopTrace(hopWindow: defaults.hopTrace.hopWindow) }
-            return t
+            targets.append(t)
         }
         let records = json || isatty(STDOUT_FILENO) == 0
         let live = !records && !plain
@@ -104,15 +115,21 @@ enum ProbeCommand {
 
     /// One Round: a Probe's outcome, or a Hop Trace's sweep, every TTL at once.
     static func send(_ t: Target, runners: ProbeRunners, maxTtl: Int) async -> (ProbeOutcome, [HopResult]) {
+        // Never another adapter in its place (spec rules/probe.md, `via`).
+        if t.probe.via != nil, t.link == nil { return (.notSent(.unreachable), []) }
         guard let address = t.address else { return (.notSent(.unresolved), []) }
+        let interface = t.link?.index ?? 0
         guard t.probe.scheme == .trace else {
-            let run = ProbeRun(probe: t.probe, address: address, interface: 0, kind: nil, timeout: .seconds(1), role: nil)
+            let run = ProbeRun(
+                probe: t.probe, address: address, interface: interface, kind: t.link?.kind, timeout: .seconds(1), role: nil)
             return (await runners.run(run), [])
         }
         let hops = await withTaskGroup(of: HopResult.self) { group in
             for ttl in 1...maxTtl {
                 group.addTask {
-                    switch await offPool({ Sockets.echo(to: address, ttl: Int32(ttl), timeout: .seconds(1)) }) {
+                    switch await offPool({
+                        Sockets.echo(to: address, ttl: Int32(ttl), interface: interface, timeout: .seconds(1))
+                    }) {
                     case .reply(let from, let kind, let ms):
                         HopResult(ttl: ttl, addr: from, rttMs: ms, reached: kind == .echoReply)
                     case .timeout, .sendFailed: HopResult(ttl: ttl, addr: nil, rttMs: nil, reached: false)
@@ -181,6 +198,7 @@ enum ProbeCommand {
     }
 
     static func summary(_ t: Target, now: Double) -> String {
+        if let via = t.probe.via, t.link == nil { return "\(via) isn't connected" }
         guard t.address != nil else { return "unresolved" }
         guard let s = ProbeStats.of(t.results, now: now + 1, windowSeconds: 60, rawSeconds: .infinity) else { return "–" }
         let rtt = s.rttMs.map { String(format: "%.1f ms", $0) } ?? "–"
