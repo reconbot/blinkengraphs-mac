@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.7.0...v1.8.0) (2026-12-25)
+
+
+### Features
+
+* Diagnostics and Hop Traces can be pinned to Wi-Fi or Ethernet ([#52](https://github.com/reconbot/blinkengraphs-mac/issues/52)) ([249b6cd](https://github.com/reconbot/blinkengraphs-mac/commit/249b6cd865ee1e2da75a166c4f9eb132333e982c))
+
 ## [1.7.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.6.0...v1.7.0) (2026-12-23)
 
 
