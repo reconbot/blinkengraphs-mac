@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/reconbot/blinkengraphs-mac/compare/v1.8.0...v1.8.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* a result sent before a network switch is no longer recorded after it ([#55](https://github.com/reconbot/blinkengraphs-mac/issues/55)) ([9ffc374](https://github.com/reconbot/blinkengraphs-mac/commit/9ffc3746bc444610a6037d808118a84d41eff02b))
+
 ## [1.8.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.7.0...v1.8.0) (2026-12-25)
 
 
