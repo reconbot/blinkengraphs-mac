@@ -4,16 +4,16 @@ import SwiftUI
 /// Each rule in the order the Verdict checks it, with the numbers it compared and a sparkline of
 /// what it read over the stats window, unfolded under the Verdict as on Windows.
 struct RuleWalk: View {
-    let monitor: Monitor
+    let dashboard: Dashboard
     let steps: [RuleStep]
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let window = monitor.windowS
+        let window = dashboard.windowS
         VStack(alignment: .leading, spacing: 6) {
             // Wraps: with both windows it is wider than the Panel.
             Text(
-                "The rules in the order the Verdict checks them, over the last \(window) s (latency: \(monitor.latencyWindowS) s):"
+                "The rules in the order the Verdict checks them, over the last \(window) s (latency: \(dashboard.latencyWindowS) s):"
             )
             .font(.caption2)
             .foregroundStyle(palette.textWeak)
@@ -34,7 +34,7 @@ struct RuleWalk: View {
     }
 
     /// The Verdict's color, so the walk reads as part of it.
-    private var color: Color { palette.finding(monitor.findings.first) }
+    private var color: Color { palette.finding(dashboard.findings.first) }
 
     private func row(_ step: RuleStep, window: Int) -> some View {
         let (mark, tint): (String, Color) =
@@ -53,7 +53,7 @@ struct RuleWalk: View {
                         step.outcome == .fired ? tint : step.outcome == .skipped ? palette.textWeak : palette.text)
                 if !step.reads.isEmpty {
                     WalkSpark(
-                        lines: step.reads.map { monitor.walkPoints($0, windowS: window) },
+                        lines: step.reads.map { dashboard.walkPoints($0, windowS: window) },
                         line: step.outcome == .fired ? tint : palette.textWeak,
                         windowS: window
                     )
@@ -69,7 +69,7 @@ struct RuleWalk: View {
 /// Several series on one time axis, the stats window back from now: a line through values, a
 /// red tick where every result was lost, a gap where nothing was measured.
 private struct WalkSpark: View {
-    let lines: [Monitor.WalkLine]
+    let lines: [Dashboard.WalkLine]
     let line: Color
     let windowS: Int
     @Environment(\.palette) private var palette
@@ -106,7 +106,7 @@ private struct WalkSpark: View {
     }
 }
 
-extension Monitor {
+extension Dashboard {
     /// One series under a rule: its points over the stats window, newest last.
     struct WalkLine {
         var points: [GraphPoint]
@@ -126,7 +126,7 @@ extension Monitor {
     /// both bucketed by History over one minute, so every row shares one time axis.
     func walkPoints(_ read: RuleStep.Read, windowS: Int) -> WalkLine {
         // The Verdict's own time, so the walk shows what it judged, as a fixture's does.
-        let now = Int(network?.now ?? Date().timeIntervalSince1970)
+        let now = Int(network.now)
         let local: (String, Double?)? =
             switch read.role {
             case .cpu: ("busy", 100)
