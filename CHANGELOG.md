@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.8.1...v1.9.0) (2026-12-26)
+
+
+### Features
+
+* latency is p95 of the last 10 s, in the Verdict and the Path too ([#58](https://github.com/reconbot/blinkengraphs-mac/issues/58)) ([f226851](https://github.com/reconbot/blinkengraphs-mac/commit/f22685135250cccf8ca1506d03651a5490d4b777))
+
 ## [1.8.1](https://github.com/reconbot/blinkengraphs-mac/compare/v1.8.0...v1.8.1) (2026-12-26)
 
 
