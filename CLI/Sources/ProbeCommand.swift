@@ -39,7 +39,10 @@ enum ProbeCommand {
             }
             let gatewayOnLink = probe.isGateway && probe.via != nil
             var t = Target(probe: probe, address: gatewayOnLink ? link?.gateway : address(of: probe), link: link)
-            if probe.scheme == .trace { t.trace = HopTrace(hopWindow: defaults.hopTrace.hopWindow) }
+            if probe.scheme == .trace {
+                t.trace = HopTrace(
+                    hopWindow: defaults.hopTrace.hopWindow, latencyWindow: defaults.hopTrace.latencyWindow)
+            }
             targets.append(t)
         }
         let records = json || isatty(STDOUT_FILENO) == 0
@@ -200,7 +203,10 @@ enum ProbeCommand {
     static func summary(_ t: Target, now: Double) -> String {
         if let via = t.probe.via, t.link == nil { return "\(via) isn't connected" }
         guard t.address != nil else { return "unresolved" }
-        guard let s = ProbeStats.of(t.results, now: now + 1, windowSeconds: 60, rawSeconds: .infinity) else { return "–" }
+        guard
+            let s =
+                ProbeStats.of(t.results, now: now + 1, windowSeconds: 60, latencySeconds: 60, rawSeconds: .infinity)
+        else { return "–" }
         let rtt = s.rttMs.map { String(format: "%.1f ms", $0) } ?? "–"
         let jitter = s.jitterMs.map { String(format: " ± %.1f", $0) } ?? ""
         return "\(rtt)\(jitter) · \(Int((s.loss * 100).rounded()))% loss"

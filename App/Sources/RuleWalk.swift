@@ -11,9 +11,13 @@ struct RuleWalk: View {
     var body: some View {
         let window = monitor.windowS
         VStack(alignment: .leading, spacing: 6) {
-            Text("The rules in the order the Verdict checks them, over the last \(window) s:")
-                .font(.caption2)
-                .foregroundStyle(palette.textWeak)
+            // Wraps: with both windows it is wider than the Panel.
+            Text(
+                "The rules in the order the Verdict checks them, over the last \(window) s (latency: \(monitor.latencyWindowS) s):"
+            )
+            .font(.caption2)
+            .foregroundStyle(palette.textWeak)
+            .fixedSize(horizontal: false, vertical: true)
             ForEach(shown) { step in
                 Divider()
                 row(step, window: window)
@@ -115,6 +119,8 @@ extension Monitor {
 
     /// The stats window the Verdict reads (spec defaults.json, `history.recent_window_s`).
     var windowS: Int { SpecResources.defaults.history.recentWindowS }
+    /// The shorter one its latencies read.
+    var latencyWindowS: Int { SpecResources.defaults.history.latencyWindowS }
 
     /// The series a rule reads: a network member's latency, or the local Metric the rule judges,
     /// both bucketed by History over one minute, so every row shares one time axis.
