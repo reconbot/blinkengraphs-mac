@@ -11,11 +11,13 @@ struct RuleWalk: View {
     var body: some View {
         let window = monitor.windowS
         VStack(alignment: .leading, spacing: 6) {
+            // Wraps: with both windows it is wider than the Panel.
             Text(
                 "The rules in the order the Verdict checks them, over the last \(window) s (latency: \(monitor.latencyWindowS) s):"
             )
             .font(.caption2)
             .foregroundStyle(palette.textWeak)
+            .fixedSize(horizontal: false, vertical: true)
             ForEach(shown) { step in
                 Divider()
                 row(step, window: window)
