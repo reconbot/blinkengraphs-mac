@@ -25,9 +25,7 @@ enum SpecResources {
     /// Probes the kit's `ProbeEngine` can send. A `via` names a kind of
     /// adapter; there is no TCP Hop Trace, and only the DNS record types it can encode, as on iOS.
     static func supports(_ probe: Probe) -> Bool {
-        probe.scheme.isLocal
-            || ((probe.via.map { via in LinkWatcher.kinds.contains { $0.rawValue == via } } ?? true) && probe.traceTCPPort == nil
-                && (probe.scheme != .dns || DNSRecord.code(probe.recordType) != nil))
+        probe.scheme.isLocal || probe.isSendable(on: LinkWatcher.kinds)
     }
 
     private static func load<T>(_ name: String, _ decode: (Data) throws -> T) -> T {

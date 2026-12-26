@@ -13,7 +13,7 @@ struct PathState: Equatable, Sendable {
     init(_ path: NWPath) {
         let first = path.availableInterfaces.first
         let name = first?.name
-        let gateway = LinkWatcher.gateway(of: path)
+        let gateway = path.routerGateway
         route = RoutePath(
             satisfied: path.status == .satisfied, link: Link(interface: name ?? "none", gateway: gateway),
             interfaceName: name, gateway: gateway, ipv4: path.supportsIPv4, ipv6: path.supportsIPv6,

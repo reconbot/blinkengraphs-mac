@@ -92,51 +92,24 @@ extension EnvironmentValues {
 final class ThemeStore {
     static let shared = ThemeStore()
 
-    private(set) var catalog: ThemeCatalog
-    /// The user's own Themes, by id.
-    private(set) var added: [String] = []
+    private var library: ThemeLibrary
 
-    private static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("blinkengraphs/themes", isDirectory: true)
-    }
+    var catalog: ThemeCatalog { library.catalog }
+    /// The user's own Themes, by id.
+    var added: [String] { library.added }
 
     private init() {
-        catalog = ThemeCatalog(base: SpecResources.theme, shipped: SpecResources.shippedThemes)
-        reload()
-    }
-
-    private func reload() {
-        var catalog = ThemeCatalog(base: SpecResources.theme, shipped: SpecResources.shippedThemes)
-        let files = (try? FileManager.default.contentsOfDirectory(at: Self.directory, includingPropertiesForKeys: nil)) ?? []
-        var added: [String] = []
-        for url in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            if let data = try? Data(contentsOf: url), let theme = try? catalog.add(data) { added.append(theme.id) }
-        }
-        self.catalog = catalog
-        self.added = added
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        library = ThemeLibrary(
+            base: SpecResources.theme, shipped: SpecResources.shippedThemes,
+            directory: support.appendingPathComponent("blinkengraphs/themes", isDirectory: true))
     }
 
     /// Adds a Theme file; one the spec's rules refuse throws `Theme.Refusal`.
-    @discardableResult
-    func add(_ file: Data) throws -> Theme {
-        let theme = try catalog.add(file)
-        // The id names the file, so it must be a plain file name.
-        guard theme.id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else {
-            reload()
-            throw Theme.Refusal.format
-        }
-        try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
-        try file.write(to: Self.directory.appendingPathComponent("\(theme.id).tokens.json"), options: .atomic)
-        reload()
-        return theme
-    }
+    func add(_ file: Data) throws { try library.add(file) }
 
     /// A setting still naming the removed Theme draws blinkengraphs.
-    func remove(_ id: String) {
-        try? FileManager.default.removeItem(at: Self.directory.appendingPathComponent("\(id).tokens.json"))
-        reload()
-    }
+    func remove(_ id: String) { library.remove(id) }
 
     /// What to draw for the saved choices and whether the system shows dark.
     func palette(dark systemDark: Bool) -> Palette {

@@ -61,29 +61,6 @@ struct HopLatencyGraph: View {
     }
 }
 
-/// The sweep being read across a Hop Trace, counted back from the newest, and the row the
-/// pointer is on. Counted back, so it stays under a still pointer as new sweeps arrive.
-struct HopReading: Equatable {
-    var ttl: Int
-    var age: Int
-
-    /// "Latest round", "1 round ago", "12 rounds ago".
-    var when: String {
-        switch age {
-        case 0: "Latest round"
-        case 1: "1 round ago"
-        default: "\(age) rounds ago"
-        }
-    }
-
-    /// The sweep under `x` in a graph `width` wide, or nil left of the oldest one.
-    static func age(at x: Double, width: Double, sweeps: Int, window: Int) -> Int? {
-        guard width > 0, window > 1 else { return nil }
-        let age = max(0, Int(((width - x) / width * Double(window - 1)).rounded()))
-        return age < sweeps ? age : nil
-    }
-}
-
 extension HopReading {
     /// The screenshots' stand-in for a pointer, on the table's first Hop with a graph.
     static func preview(_ share: Double?, rows: [HopRow], window: Int) -> HopReading? {
@@ -98,10 +75,9 @@ extension HopReading {
             rows: rows.compactMap { row in
                 guard let addr = row.addr else { return nil }
                 // A timed-out sweep and one that skipped this TTL are both absent, so not "lost".
-                let rtt = age < row.rtts.count ? row.rtts[row.rtts.count - 1 - age] : nil
                 let host = names[addr] ?? addr
                 let short = host.count > 30 ? "\(host.prefix(14))…\(host.suffix(15))" : host
-                return .init(name: "\(row.ttl)  \(short)", color: color(row), text: rtt.map { Format.ms($0) } ?? "—")
+                return .init(name: "\(row.ttl)  \(short)", color: color(row), text: rtt(in: row).map { Format.ms($0) } ?? "—")
             })
     }
 }
@@ -138,8 +114,7 @@ private struct HopReader: ViewModifier {
                 switch phase {
                 case .active(let p) where row.addr != nil:
                     pointer = p
-                    reading = HopReading.age(at: p.x, width: size.width, sweeps: row.rtts.count, window: window)
-                        .map { HopReading(ttl: row.ttl, age: $0) }
+                    reading = HopReading(row, at: p.x, width: size.width, window: window)
                 default:
                     pointer = nil
                     // Only this row's own reading: the next row may have begun its own already.
