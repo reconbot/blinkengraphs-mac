@@ -85,7 +85,7 @@ final class ControlServer {
             protocolVersion: Control.protocolVersion, version: AppVersion.display, pid: getpid(), status: nil, error: nil)
         switch request.command {
         case .hello: break
-        case .status: reply.status = StatusReport.json(monitor)
+        case .status: reply.status = StatusReport.json(monitor.dashboard)
         case .checkForUpdates:
             if updates.installs { updates.install() } else { reply.error = "this build doesn't update itself" }
         case .quit:
@@ -98,14 +98,15 @@ final class ControlServer {
 /// What `status --json` prints: the spec's Verdict record, with the Sections and the
 /// connection beside it, as Windows does (win ADR 0043).
 enum StatusReport {
-    @MainActor static func json(_ monitor: Monitor) -> String {
+    @MainActor static func json(_ dashboard: Dashboard) -> String {
         let record = Record.verdict(
-            VerdictRecord(at: .seconds(Int(Date().timeIntervalSince1970)), findings: monitor.findings)
+            VerdictRecord(at: .seconds(Int(Date().timeIntervalSince1970)), findings: dashboard.findings)
         ).jsonLine
         var object = (try? JSONSerialization.jsonObject(with: Data(record.utf8))) as? [String: Any] ?? [:]
-        let r = monitor.reading
+        let r = dashboard.reading
+        let shot = dashboard.network
         let worst = (r?.disk.disks ?? []).max { $0.busy < $1.busy }
-        let latency = monitor.meteredProbe.flatMap { monitor.network?.stats[$0] }
+        let latency = dashboard.schedule.metered.flatMap { shot.stats[$0] }
         var memory = present(["used": r?.memoryUsed.map { $0 * 100 }, "page_ins": r?.memory.pageIns])
         if let pressure = r?.memory.pressure { memory["pressure"] = pressure.rawValue }
         object["sections"] = [
@@ -115,25 +116,23 @@ enum StatusReport {
             "net": present(["down": r?.net.down, "up": r?.net.up]),
             "latency": present(["rtt_ms": latency?.rttMs, "loss": latency?.loss]),
         ]
-        var connection: [String: Any] = ["addresses": monitor.addresses]
-        if let name = monitor.followedAdapter { connection["interface"] = name }
-        if let kind = monitor.followedKind { connection["kind"] = kind }
+        var connection: [String: Any] = ["addresses": dashboard.addresses]
+        if let name = dashboard.followedAdapter { connection["interface"] = name }
+        if let kind = dashboard.followedKind { connection["kind"] = kind }
         object["connection"] = connection
-        if let shot = monitor.network {
-            object["probes"] = monitor.layout.cards.map { e -> [String: Any] in
-                var p: [String: Any] = ["label": e.label, "url": e.probe.url]
-                if let reason = shot.notSent[e.probe] { p["not_sent"] = reason.rawValue }
-                if let st = shot.stats[e.probe] {
-                    p["loss"] = st.loss
-                    if let rtt = st.rttMs { p["rtt_ms"] = rtt }
-                }
-                return p
+        object["probes"] = dashboard.layout.cards.map { e -> [String: Any] in
+            var p: [String: Any] = ["label": e.label, "url": e.probe.url]
+            if let reason = shot.notSent[e.probe] { p["not_sent"] = reason.rawValue }
+            if let st = shot.stats[e.probe] {
+                p["loss"] = st.loss
+                if let rtt = st.rttMs { p["rtt_ms"] = rtt }
             }
-            var pub: [String: String] = [:]
-            for (family, r) in shot.publicAddress { pub[family.rawValue] = r.address }
-            object["public"] = pub
+            return p
         }
-        object["paused"] = monitor.paused
+        var pub: [String: String] = [:]
+        for (family, r) in shot.publicAddress { pub[family.rawValue] = r.address }
+        object["public"] = pub
+        object["paused"] = shot.paused
         object["version"] = AppVersion.display
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)

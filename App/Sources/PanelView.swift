@@ -27,9 +27,18 @@ final class PanelSelection {
     }
 }
 
+/// The Panel on this Mac, drawn again as the Monitor measures.
+struct LivePanel: View {
+    let monitor: Monitor
+    let updates: Updates
+    let selection: PanelSelection
+
+    var body: some View { PanelView(dashboard: monitor.dashboard, updates: updates, selection: selection) }
+}
+
 /// The Panel: the Verdict above every tab, then the chosen tab.
 struct PanelView: View {
-    let monitor: Monitor
+    let dashboard: Dashboard
     let updates: Updates
     @Bindable var selection: PanelSelection
     @Environment(\.palette) private var palette
@@ -44,22 +53,22 @@ struct PanelView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             VerdictBanner(
-                findings: monitor.findings, signIn: monitor.signInURL,
+                findings: dashboard.findings, signIn: dashboard.signInURL,
                 walkOpen: selection.tab == .settings ? nil : $selection.walkOpen)
             // Under the Verdict and over the tab, so the range picker below reads as the graphs'.
-            if selection.walkOpen, selection.tab != .settings, let walk = monitor.network?.walk, !walk.isEmpty {
-                RuleWalk(monitor: monitor, steps: walk)
+            if selection.walkOpen, selection.tab != .settings, !dashboard.network.walk.isEmpty {
+                RuleWalk(dashboard: dashboard, steps: dashboard.network.walk)
             }
             if selection.tab == .overview, let offer = updates.offer {
                 UpdateOffer(updates: updates, offer: offer, open: $selection.notesOpen)
             }
             switch selection.tab {
-            case .overview: OverviewTab(monitor: monitor, open: { selection.tab = $0 })
-            case .system: SystemTab(monitor: monitor)
-            case .network: NetworkTab(monitor: monitor)
+            case .overview: OverviewTab(dashboard: dashboard, open: { selection.tab = $0 })
+            case .system: SystemTab(dashboard: dashboard)
+            case .network: NetworkTab(dashboard: dashboard)
             case .settings: SettingsTab(updates: updates)
             }
-            Footer(monitor: monitor)
+            Footer(dashboard: dashboard)
         }
         .padding(12)
         .frame(width: Self.width)
@@ -107,7 +116,7 @@ struct CardHeader: View {
 struct Sparkline: View {
     let values: [Double]
     let section: String
-    var capacity = Monitor.historyLength
+    var capacity = Meters.length
     /// Drawn over other marks: no fill, the text color with a card-colored halo.
     var overlay = false
     @Environment(\.palette) private var palette
@@ -209,12 +218,12 @@ struct SignInButton: View {
 }
 
 private struct Footer: View {
-    let monitor: Monitor
+    let dashboard: Dashboard
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack {
-            Text(monitor.followedAdapter.map { "Following \($0)" } ?? "No network")
+            Text(dashboard.followedAdapter.map { "Following \($0)" } ?? "No network")
             Spacer()
             Text("blinkengraphs \(AppVersion.display)")
             // A real button on every tab, not a caption-sized link, which was hard to find.
@@ -259,7 +268,7 @@ enum Format {
     static func ms(_ v: Double) -> String { "\(Int(v.rounded())) ms" }
 }
 
-extension Monitor {
+extension Dashboard {
     /// A Section's reading as its tile and card headline show it.
     func readout(_ section: Section) -> String {
         guard let r = reading else { return "–" }
@@ -278,13 +287,13 @@ extension Monitor {
 
     /// The metered Probe's shown latency, and its loss when it has any.
     var latencyReadout: String {
-        guard let probe = meteredProbe, let stats = network?.stats[probe] else { return "–" }
+        guard let probe = schedule.metered, let stats = network.stats[probe] else { return "–" }
         let rtt = stats.rttMs.map(Format.ms) ?? "–"
         return stats.loss > 0 ? "\(rtt) · \(Format.percent(stats.loss * 100))" : rtt
     }
 
     /// A Section's newest 0–1 value, for its warning color.
-    func share(_ section: Section) -> Double { history[section]?.last ?? 0 }
+    func share(_ section: Section) -> Double { meters[section].last ?? 0 }
 }
 
 // MARK: - History graphs

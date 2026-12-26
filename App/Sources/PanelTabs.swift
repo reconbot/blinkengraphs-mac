@@ -10,14 +10,14 @@ import UniformTypeIdentifiers
 /// The Verdict's evidence: one tile per Section, the Path, the busiest processes while something is
 /// loaded, Recent events and the connection (win ADR 0046). Each block opens the tab behind it.
 struct OverviewTab: View {
-    let monitor: Monitor
+    let dashboard: Dashboard
     let open: (PanelTab) -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                ForEach(Monitor.Section.allCases) { s in
+                ForEach(Dashboard.Section.allCases) { s in
                     Button {
                         open(s == .network || s == .latency ? .network : .system)
                     } label: {
@@ -26,40 +26,41 @@ struct OverviewTab: View {
                     .buttonStyle(.plain)
                 }
             }
-            if let shot = monitor.network, let line = PathLine(layout: monitor.layout, stats: shot.stats, hops: shot.hops) {
+            let shot = dashboard.network
+            if let line = PathLine(layout: dashboard.layout, stats: shot.stats, hops: shot.hops) {
                 Button {
                     open(.network)
                 } label: {
                     Card {
                         CardHeader(title: "Path", color: palette.section("latency"))
-                        PathStrip(line: line, link: monitor.followedKind)
+                        PathStrip(line: line, link: dashboard.followedKind)
                     }
                 }.buttonStyle(.plain)
             }
-            if loaded, !monitor.processes.isEmpty {
+            if loaded, !dashboard.processes.isEmpty {
                 Button {
                     open(.system)
                 } label: {
-                    BusiestProcesses(rows: monitor.processes)
+                    BusiestProcesses(rows: dashboard.processes)
                 }.buttonStyle(.plain)
             }
-            if !monitor.episodes.list.isEmpty {
-                Card { RecentEvents(episodes: monitor.episodes.newest(5)) }
+            if !dashboard.episodes.list.isEmpty {
+                Card { RecentEvents(episodes: dashboard.episodes.newest(5)) }
             }
             Button {
                 open(.network)
             } label: {
-                ConnectionCard(monitor: monitor)
+                ConnectionCard(dashboard: dashboard)
             }.buttonStyle(.plain)
         }
     }
 
     /// CPU, memory or disk past the Meter's warning level.
     private var loaded: Bool {
-        [.cpu, .memory, .disk].contains { monitor.share($0) >= palette.meterWarn }
+        [.cpu, .memory, .disk].contains { dashboard.share($0) >= palette.meterWarn }
     }
 
-    private func tile(_ s: Monitor.Section) -> some View {
+    private func tile(_ s: Dashboard.Section) -> some View {
         Card {
             Text(s.rawValue).font(.caption.weight(.semibold)).foregroundStyle(palette.section(s.name))
             // A value scaled down to fit has a shorter line; the hidden one keeps every tile's height.
@@ -74,30 +75,30 @@ struct OverviewTab: View {
                 .font(.callout.weight(.semibold))
             // Each core now, muted, behind the history line in the text color with a halo, so the
             // line reads over any bar and neither relies on hue alone.
-            let cores = s == .cpu ? monitor.reading?.detail.cores ?? [] : []
+            let cores = s == .cpu ? dashboard.reading?.detail.cores ?? [] : []
             ZStack {
                 if !cores.isEmpty { CoreBars(busy: cores, muted: true) }
-                Sparkline(values: monitor.history[s] ?? [], section: s.name, capacity: 30, overlay: !cores.isEmpty)
+                Sparkline(values: dashboard.meters[s], section: s.name, capacity: 30, overlay: !cores.isEmpty)
             }
             .frame(height: 22)
         }
     }
 
-    private func tileColor(_ s: Monitor.Section) -> Color {
+    private func tileColor(_ s: Dashboard.Section) -> Color {
         switch s {
         case .network: palette.text
-        case .memory: palette.color(palette.memoryToken(monitor.reading?.memory.pressure, share: monitor.share(s)))
-        default: palette.level(s.name, monitor.share(s))
+        case .memory: palette.color(palette.memoryToken(dashboard.reading?.memory.pressure, share: dashboard.share(s)))
+        default: palette.level(s.name, dashboard.share(s))
         }
     }
 
-    private func headline(_ s: Monitor.Section) -> String {
+    private func headline(_ s: Dashboard.Section) -> String {
         switch s {
-        case .cpu: Format.percent(monitor.reading?.cpu.busy)
-        case .memory: Format.percent(monitor.reading?.memoryUsed.map { $0 * 100 })
-        case .disk: Format.percent((monitor.reading?.disk.disks ?? []).map(\.busy).max())
-        case .network: Format.rate((monitor.reading?.net.down ?? 0) + (monitor.reading?.net.up ?? 0))
-        case .latency: monitor.latencyReadout
+        case .cpu: Format.percent(dashboard.reading?.cpu.busy)
+        case .memory: Format.percent(dashboard.reading?.memoryUsed.map { $0 * 100 })
+        case .disk: Format.percent((dashboard.reading?.disk.disks ?? []).map(\.busy).max())
+        case .network: Format.rate((dashboard.reading?.net.down ?? 0) + (dashboard.reading?.net.up ?? 0))
+        case .latency: dashboard.latencyReadout
         }
     }
 }
@@ -148,18 +149,19 @@ struct RecentEvents: View {
 }
 
 private struct ConnectionCard: View {
-    let monitor: Monitor
+    let dashboard: Dashboard
     @Environment(\.palette) private var palette
 
     var body: some View {
         Card {
             CardHeader(
-                title: ["Connection", monitor.followedKind, monitor.followedAdapter].compactMap { $0 }.joined(separator: " · "),
+                title: ["Connection", dashboard.followedKind, dashboard.followedAdapter].compactMap { $0 }.joined(
+                    separator: " · "),
                 color: palette.section("network"))
-            if monitor.addresses.isEmpty {
+            if dashboard.addresses.isEmpty {
                 Text("No address").font(.caption).foregroundStyle(palette.textWeak)
             }
-            ForEach(monitor.addresses, id: \.self) { a in
+            ForEach(dashboard.addresses, id: \.self) { a in
                 HStack {
                     Text("Local").foregroundStyle(palette.textWeak)
                     Text(a).textSelection(.enabled)
@@ -174,13 +176,13 @@ private struct ConnectionCard: View {
 
 /// CPU, memory and disk in full, then every process this user can see (win ADR 0003, 0042).
 struct SystemTab: View {
-    let monitor: Monitor
+    let dashboard: Dashboard
     @AppStorage(AppSettings.Key.processSort) private var sort = ProcessSort.impact
     @AppStorage(AppSettings.Key.range) private var range = GraphRange.fifteenMinutes
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let d = monitor.reading?.detail
+        let d = dashboard.reading?.detail
         VStack(alignment: .leading, spacing: 8) {
             RangePicker(range: $range)
             HStack(alignment: .top, spacing: 8) {
@@ -198,7 +200,7 @@ struct SystemTab: View {
                     graph(.memory, "commit", "memory", name: "Memory")
                     detail("Compressed", Format.bytes(d?.compressedBytes.map { Double($0) }))
                     detail("Swap used", Format.bytes(d?.swapUsedBytes.map { Double($0) }))
-                    detail("Paging in", Format.rate(monitor.reading?.memory.pageIns))
+                    detail("Paging in", Format.rate(dashboard.reading?.memory.pageIns))
                 }
             }
             Card {
@@ -209,7 +211,7 @@ struct SystemTab: View {
                     detail("Write", Format.rate(d?.diskWrite))
                 }
             }
-            Card { ProcessTable(rows: monitor.processes, sort: $sort) }
+            Card { ProcessTable(rows: dashboard.processes, sort: $sort) }
         }
     }
 
@@ -217,13 +219,13 @@ struct SystemTab: View {
     private func graph(_ role: Role, _ series: String, _ section: String, name: String, overlay: Bool = false)
         -> some View
     {
-        let points = monitor.probe(role).map { monitor.graph($0, series: series, range: range) } ?? []
+        let points = dashboard.schedule.probe(role).map { dashboard.graph($0, series: series, range: range) } ?? []
         return HistoryGraph(lines: [.init(name: name, points: points, section: section)], top: 100, overlay: overlay)
             .frame(height: 44)
     }
 
-    private func header(_ s: Monitor.Section) -> some View {
-        CardHeader(title: s.rawValue, color: palette.section(s.name), value: monitor.readout(s))
+    private func header(_ s: Dashboard.Section) -> some View {
+        CardHeader(title: s.rawValue, color: palette.section(s.name), value: dashboard.readout(s))
     }
 
     private func detail(_ label: String, _ value: String) -> some View {
@@ -347,41 +349,40 @@ private struct ImpactBar: View {
 /// Throughput per adapter and the connection. Probes, the Hop Trace and the Public Address join
 /// it with the kit's shared network code.
 struct NetworkTab: View {
-    let monitor: Monitor
+    let dashboard: Dashboard
     @AppStorage(AppSettings.Key.range) private var range = GraphRange.fifteenMinutes
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             RangePicker(range: $range)
-            LatencyCard(monitor: monitor, range: range)
+            LatencyCard(dashboard: dashboard, range: range)
             Card {
-                CardHeader(title: "Network", color: palette.section("network"), value: monitor.readout(.network))
+                CardHeader(title: "Network", color: palette.section("network"), value: dashboard.readout(.network))
                 throughput.frame(height: 60)
                 HStack(spacing: 10) {
                     Label("Down", systemImage: "arrow.down").foregroundStyle(palette.section("network"))
                     Label("Up", systemImage: "arrow.up").foregroundStyle(palette.section("upload"))
                 }
                 .font(.caption2)
-                let rates = (monitor.reading?.detail.interfaces ?? [:]).sorted { $0.key < $1.key }
+                let rates = (dashboard.reading?.detail.interfaces ?? [:]).sorted { $0.key < $1.key }
                 ForEach(rates, id: \.key) { name, rate in
                     HStack {
-                        Text(name).foregroundStyle(name == monitor.followedAdapter ? palette.text : palette.textWeak)
+                        Text(name).foregroundStyle(name == dashboard.followedAdapter ? palette.text : palette.textWeak)
                         Spacer()
                         Text("↓\(Format.rate(rate.down)) ↑\(Format.rate(rate.up))").monospacedDigit()
                     }
                     .font(.caption)
                 }
             }
-            ConnectionCard(monitor: monitor)
-            if let shot = monitor.network {
-                ForEach(monitor.layout.traced) { entry in
-                    if let hops = shot.hops[entry.probe], !hops.isEmpty {
-                        Card { HopTable(title: "Hop Trace · \(entry.label)", hops: hops, names: monitor.engine.hopNames) }
-                    }
+            ConnectionCard(dashboard: dashboard)
+            let shot = dashboard.network
+            ForEach(dashboard.layout.traced) { entry in
+                if let hops = shot.hops[entry.probe], !hops.isEmpty {
+                    Card { HopTable(title: "Hop Trace · \(entry.label)", hops: hops, names: dashboard.hopNames) }
                 }
-                if !shot.publicAddress.isEmpty { Card { PublicAddressCard(readings: shot.publicAddress) } }
             }
+            if !shot.publicAddress.isEmpty { Card { PublicAddressCard(readings: shot.publicAddress) } }
         }
     }
 }
@@ -389,9 +390,9 @@ struct NetworkTab: View {
 extension NetworkTab {
     /// Down and up on one scale, rounded up to a readable ceiling.
     private var throughput: some View {
-        let probe = monitor.probe(.net)
-        let down = probe.map { monitor.graph($0, series: "down", range: range) } ?? []
-        let up = probe.map { monitor.graph($0, series: "up", range: range) } ?? []
+        let probe = dashboard.schedule.probe(.net)
+        let down = probe.map { dashboard.graph($0, series: "down", range: range) } ?? []
+        let up = probe.map { dashboard.graph($0, series: "up", range: range) } ?? []
         let top = GraphScale.niceCeiling((down + up).compactMap(\.value).max() ?? 1)
         return HistoryGraph(
             lines: [.init(name: "Down", points: down, section: "network"), .init(name: "Up", points: up, section: "upload")],
@@ -402,18 +403,18 @@ extension NetworkTab {
 /// Each round-trip Probe's latency on the followed Link, graphed, with its shown latency and loss
 /// (spec rules/probe-stats.md). A Probe the OS refused to send says so: `denied` is never loss.
 struct LatencyCard: View {
-    let monitor: Monitor
+    let dashboard: Dashboard
     let range: GraphRange
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let layout = monitor.layout
-        let shot = monitor.network
+        let layout = dashboard.layout
+        let shot = dashboard.network
         Card {
             CardHeader(title: "Latency", color: palette.section("latency"))
             let lines = layout.graphed.map {
                 HistoryGraph.Line(
-                    name: Self.name($0), points: monitor.latency($0.probe, range: range),
+                    name: Self.name($0), points: dashboard.latency($0.probe, range: range),
                     section: Palette.seriesSection($0.slot))
             }
             let top = GraphScale.niceCeiling(lines.flatMap(\.points).compactMap(\.value).max() ?? 1)
@@ -437,8 +438,7 @@ struct LatencyCard: View {
         return "\(label) · \(entry.probe.scheme.rawValue.uppercased())"
     }
 
-    private static func reading(_ probe: Probe, _ shot: Measurements.Snapshot?) -> String {
-        guard let shot else { return "–" }
+    private static func reading(_ probe: Probe, _ shot: Measurements.Snapshot) -> String {
         if let reason = shot.notSent[probe] { return reason.rawValue }
         guard let stats = shot.stats[probe] else { return "–" }
         let rtt = stats.rttMs.map(Format.ms) ?? "–"

@@ -4,21 +4,6 @@ import MacMetrics
 import Releases
 import SwiftUI
 
-/// A spec fixture scenario (spec fixtures/scenarios): normalized 0–1 series, one per second.
-struct Fixture: Decodable {
-    var name: String
-    var caption: String
-    var intervalS: Double
-    var cpu: [Double], memory: [Double], disk: [Double], down: [Double], up: [Double]
-    /// Null is a lost round.
-    var rtt: [Double?]
-
-    enum CodingKeys: String, CodingKey {
-        case name, caption, cpu, memory, disk, down, up, rtt
-        case intervalS = "interval_s"
-    }
-}
-
 /// `Blinkengraphs --screenshots <scenarios dir> <out dir>`: renders the menu bar Meters, the
 /// Panel's tabs for every scenario in dark and light, then Settings and the app icon once; writes PNGs and an index.md, and exits. CI runs it on every push
 /// (docs/adr/0010), as Windows and iOS render theirs.
@@ -47,34 +32,33 @@ enum ScreenshotRun {
                 FileHandle.standardError.write(Data("\(file.lastPathComponent): \(error)\n".utf8))
                 exit(1)
             }
-            let monitor = Monitor()
-            monitor.show(
+            let dashboard = Dashboard(
                 fixture, processes: processes(fixture), name: "en0", kind: "Wi-Fi", addresses: ["192.168.1.24", "2001:db8::24"])
             var cells: [String] = []
             for appearance in [Appearance.dark, .light] {
                 let name = "meters-\(fixture.name)\(appearance == .light ? "-light" : "").png"
-                meters(monitor: monitor, appearance: appearance, to: out.appendingPathComponent(name))
+                meters(dashboard: dashboard, appearance: appearance, to: out.appendingPathComponent(name))
                 if appearance == .dark { cells.append("![\(fixture.caption), menu bar](\(name))") }
             }
             for tab in [PanelTab.overview, .system, .network] {
                 for appearance in [Appearance.dark, .light] {
                     let name = "panel-\(fixture.name)-\(tab.rawValue.lowercased())\(appearance == .light ? "-light" : "").png"
-                    render(monitor: monitor, tab: tab, appearance: appearance, to: out.appendingPathComponent(name))
+                    render(dashboard: dashboard, tab: tab, appearance: appearance, to: out.appendingPathComponent(name))
                     if appearance == .dark { cells.append("![\(fixture.caption), \(tab.rawValue)](\(name))") }
                 }
             }
             let rules = "panel-\(fixture.name)-rules.png"
-            render(monitor: monitor, tab: .network, appearance: .dark, walkOpen: true, to: out.appendingPathComponent(rules))
+            render(dashboard: dashboard, tab: .network, appearance: .dark, walkOpen: true, to: out.appendingPathComponent(rules))
             cells.append("![\(fixture.caption), Network with the rules open](\(rules))")
             index += "| \(fixture.caption) | " + cells.joined(separator: " | ") + " |\n"
             // CI has no pointer, so the hover readout is shown at a fixed spot on every graph.
             for tab in [PanelTab.system, .network] {
                 let name = "hover-\(fixture.name)-\(tab.rawValue.lowercased()).png"
-                render(monitor: monitor, tab: tab, appearance: .dark, hover: 0.7, to: out.appendingPathComponent(name))
+                render(dashboard: dashboard, tab: tab, appearance: .dark, hover: 0.7, to: out.appendingPathComponent(name))
                 hovers.append("![\(fixture.caption), \(tab.rawValue), hovered](\(name))")
             }
             let hops = "hover-\(fixture.name)-hops.png"
-            render(monitor: monitor, tab: .network, appearance: .dark, hopHover: 0.5, to: out.appendingPathComponent(hops))
+            render(dashboard: dashboard, tab: .network, appearance: .dark, hopHover: 0.5, to: out.appendingPathComponent(hops))
             hovers.append("![\(fixture.caption), Hop Trace, hovered](\(hops))")
         }
         index += "\n| Hovered: System | Network | Hop Trace |\n|---|---|---|\n"
@@ -82,33 +66,33 @@ enum ScreenshotRun {
             index += "| " + hovers[row..<min(row + 3, hovers.count)].joined(separator: " | ") + " |\n"
         }
         // Settings and the app icon read no scenario, so each renders once.
-        let monitor = Monitor()
+        var dashboard = Monitor().dashboard
         var cells: [String] = []
         for appearance in [Appearance.dark, .light] {
             let name = "panel-settings\(appearance == .light ? "-light" : "").png"
-            render(monitor: monitor, tab: .settings, appearance: appearance, to: out.appendingPathComponent(name))
+            render(dashboard: dashboard, tab: .settings, appearance: appearance, to: out.appendingPathComponent(name))
             cells.append("![Settings, \(appearance == .light ? "light" : "dark")](\(name))")
         }
         // A newer release: folded and unfolded on the Overview, then in Settings while a check runs.
         if let file = files.first(where: { $0.lastPathComponent.contains("idle") }),
             let data = try? Data(contentsOf: file), let idle = try? JSONDecoder().decode(Fixture.self, from: data)
         {
-            monitor.show(
+            dashboard = Dashboard(
                 idle, processes: processes(idle), name: "en0", kind: "Wi-Fi", addresses: ["192.168.1.24", "2001:db8::24"])
         }
         let updates = Updates(offline: true, offer: offer)
         let checking = Updates(offline: true, offer: offer, status: .checking)
         render(
-            monitor: monitor, tab: .overview, appearance: .dark, updates: updates,
+            dashboard: dashboard, tab: .overview, appearance: .dark, updates: updates,
             to: out.appendingPathComponent("panel-update-overview.png"))
         render(
-            monitor: monitor, tab: .overview, appearance: .dark, notesOpen: true, updates: updates,
+            dashboard: dashboard, tab: .overview, appearance: .dark, notesOpen: true, updates: updates,
             to: out.appendingPathComponent("panel-update-changes.png"))
         render(
-            monitor: monitor, tab: .settings, appearance: .dark, updates: updates,
+            dashboard: dashboard, tab: .settings, appearance: .dark, updates: updates,
             to: out.appendingPathComponent("panel-update-settings.png"))
         render(
-            monitor: monitor, tab: .settings, appearance: .dark, updates: checking,
+            dashboard: dashboard, tab: .settings, appearance: .dark, updates: checking,
             to: out.appendingPathComponent("panel-update-checking.png"))
         icon(to: out.appendingPathComponent("app-icon.png"))
         cells.append("![App icon](app-icon.png)")
@@ -145,14 +129,14 @@ enum ScreenshotRun {
 
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
     private static func render(
-        monitor: Monitor, tab: PanelTab, appearance: Appearance, hover: Double? = nil, hopHover: Double? = nil,
+        dashboard: Dashboard, tab: PanelTab, appearance: Appearance, hover: Double? = nil, hopHover: Double? = nil,
         walkOpen: Bool = false, notesOpen: Bool = false, updates: Updates = Updates(offline: true), to url: URL
     ) {
         UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
         let host = NSHostingView(
             rootView: Themed {
                 PanelView(
-                    monitor: monitor, updates: updates,
+                    dashboard: dashboard, updates: updates,
                     selection: PanelSelection(tab, walkOpen: walkOpen, notesOpen: notesOpen))
             }
             .environment(\.graphHoverPreview, hover)
@@ -197,11 +181,11 @@ enum ScreenshotRun {
     }
 
     /// The Meters on a strip of menu bar, at 4× so the 2 pt columns stay sharp.
-    private static func meters(monitor: Monitor, appearance: Appearance, to url: URL) {
+    private static func meters(dashboard: Dashboard, appearance: Appearance, to url: URL) {
         let dark = appearance == .dark
         UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
         let image = StatusBar.meters(
-            monitor.history, pressure: monitor.reading?.memory.pressure, cores: monitor.reading?.detail.cores,
+            dashboard.meters, pressure: dashboard.reading?.memory.pressure, cores: dashboard.reading?.detail.cores,
             palette: ThemeStore.shared.palette(dark: dark))
         let pad = 8.0
         let bar = 24.0

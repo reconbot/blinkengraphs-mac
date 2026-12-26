@@ -19,7 +19,7 @@ final class StatusBar: NSObject {
         popover.behavior = .transient
         popover.delegate = self
         let hosting = NSHostingController(
-            rootView: Themed { PanelView(monitor: monitor, updates: updates, selection: selection) })
+            rootView: Themed { LivePanel(monitor: monitor, updates: updates, selection: selection) })
         // The popover follows the tab's height as it changes.
         hosting.sizingOptions = [.preferredContentSize]
         popover.contentViewController = hosting
@@ -77,7 +77,7 @@ final class StatusBar: NSObject {
 
     private func observe() {
         withObservationTracking {
-            _ = monitor.history
+            _ = monitor.meters
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.redraw()
@@ -87,21 +87,22 @@ final class StatusBar: NSObject {
     }
 
     private func redraw() {
+        let dashboard = monitor.dashboard
         let dark = item.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         item.button?.image = Self.meters(
-            monitor.history, pressure: monitor.reading?.memory.pressure,
-            cores: monitor.reading?.detail.cores,
+            dashboard.meters, pressure: dashboard.reading?.memory.pressure,
+            cores: dashboard.reading?.detail.cores,
             palette: ThemeStore.shared.palette(dark: dark))
-        item.button?.toolTip = monitor.findings.first?.headline
+        item.button?.toolTip = dashboard.findings.first?.headline
     }
 
     /// Every Section's Meter side by side, as the menu bar shows them; CI screenshots draw the same.
     /// With `cores` (each logical CPU's busy %), the CPU Meter draws a bar per core instead of history.
     static func meters(
-        _ history: [Monitor.Section: [Double]], pressure: ProbeDetails.Pressure?, cores: [Double]? = nil,
+        _ meters: Meters, pressure: ProbeDetails.Pressure?, cores: [Double]? = nil,
         palette: Palette
     ) -> NSImage {
-        let sections = Monitor.Section.allCases
+        let sections = Dashboard.Section.allCases
         let meterWidth = Double(Self.columns) * Self.columnWidth
         let size = NSSize(width: Double(sections.count) * meterWidth + Double(sections.count - 1) * Self.gap, height: Self.height)
         return NSImage(size: size, flipped: false) { _ in
@@ -120,8 +121,8 @@ final class StatusBar: NSObject {
                     continue
                 }
                 // Newest at the right edge.
-                for (j, value) in history[section, default: []].suffix(Self.columns).reversed().enumerated() {
-                    let lost = value == Monitor.lost
+                for (j, value) in meters[section].suffix(Self.columns).reversed().enumerated() {
+                    let lost = value == Meters.lost
                     palette.tokens.ns(lost ? "color.loss" : Self.token(section, value, pressure: pressure, palette: palette))
                         .setFill()
                     let h = max(1, min(value, 1) * Self.height)
@@ -148,7 +149,7 @@ extension StatusBar {
 
     /// A column's color: warn, then crit, past the Meter thresholds, as Windows' Meters do; the
     /// Network Meter stays in its own color, since a full link isn't a fault.
-    static func token(_ section: Monitor.Section, _ value: Double, pressure: ProbeDetails.Pressure?, palette: Palette)
+    static func token(_ section: Dashboard.Section, _ value: Double, pressure: ProbeDetails.Pressure?, palette: Palette)
         -> String
     {
         switch section {
