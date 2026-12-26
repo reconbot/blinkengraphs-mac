@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/reconbot/blinkengraphs-mac/compare/v1.9.0...v1.9.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* loss on the local network is not blamed on the ISP ([#63](https://github.com/reconbot/blinkengraphs-mac/issues/63)) ([3bd143d](https://github.com/reconbot/blinkengraphs-mac/commit/3bd143d74ed948fda1fe1ed12195a022aac0e7ea))
+
 ## [1.9.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.8.1...v1.9.0) (2026-12-26)
 
 
