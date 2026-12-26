@@ -81,7 +81,7 @@ final class Monitor {
     @ObservationIgnored private var last: Counters?
     @ObservationIgnored private var timer: Timer?
     private let pathMonitor = NWPathMonitor()
-    private let linkWatcher = LinkWatcher()
+    private let linkWatcher = LinkWatcher(kinds: LinkWatcher.kinds)
     /// Diagnostics' `via` as the engine runs it.
     @ObservationIgnored private var via = AppSettings.via
     /// The busiest network rates seen: the Network Meter's full height and the Verdict's upload_peak_bps.
@@ -168,14 +168,8 @@ final class Monitor {
     /// The Diagnostics member of `role` as it runs, `via` included: `net://auto` follows it too.
     func probe(_ role: Role) -> Probe? { engine.schedule.first { $0.role == role }?.probe }
 
-    /// Where Sign in sends the browser: the Captive-portal member's URL, even with the member
-    /// off, which a portal intercepts with its sign-in page (spec rules/verdict.md, Captive
-    /// Portal). Nil unless it is plain web.
-    var signInURL: URL? {
-        guard let probe = defaults.diagnostics.member(.captivePortal)?.entry.url, probe.scheme == .http || probe.scheme == .https
-        else { return nil }
-        return URL(string: probe.url)
-    }
+    /// Where Sign in sends the browser: the default member's, as this app has no Diagnostics editor.
+    var signInURL: URL? { defaults.diagnostics.signInURL }
 
     private func apply(_ state: PathState) {
         route = state
