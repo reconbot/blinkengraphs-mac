@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.3](https://github.com/reconbot/blinkengraphs-mac/compare/v1.9.2...v1.9.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* damaged history files and Themes from strangers are read safely ([#68](https://github.com/reconbot/blinkengraphs-mac/issues/68)) ([853d240](https://github.com/reconbot/blinkengraphs-mac/commit/853d240519016d1ee342f84f19f3cb118b42a1dc))
+
 ## [1.9.2](https://github.com/reconbot/blinkengraphs-mac/compare/v1.9.1...v1.9.2) (2026-12-27)
 
 
