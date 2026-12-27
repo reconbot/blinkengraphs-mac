@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.2](https://github.com/reconbot/blinkengraphs-mac/compare/v1.9.1...v1.9.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* handle malformed chunk sizes and unprintable hop names ([#66](https://github.com/reconbot/blinkengraphs-mac/issues/66)) ([209bfbc](https://github.com/reconbot/blinkengraphs-mac/commit/209bfbc0992f33fc5c3b0c21ecae31e58cefc963))
+
 ## [1.9.1](https://github.com/reconbot/blinkengraphs-mac/compare/v1.9.0...v1.9.1) (2026-12-26)
 
 
