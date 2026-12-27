@@ -12,8 +12,10 @@ on:
         required: true
 
 # Never cancel: a cancelled run can leave a release without its zip, or the appcast half-written.
+# A release has a group of its own: in the shared one it waits for the last merge's prerelease,
+# and the next merge cancels it if it is still waiting (docs/adr/0005).
 concurrency:
-  group: release-${{ github.ref }}
+  group: "release-${{ inputs.tag || startsWith(github.event.head_commit.message, 'chore(main): release ') && github.sha || github.ref }}"
   cancel-in-progress: false
 
 permissions: {}
@@ -21,6 +23,9 @@ permissions: {}
 jobs:
   release-please:
     if: github.event_name == 'push'
+    concurrency:
+      group: release-please
+      queue: max
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -31,6 +36,9 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
         id: rp
+        with:
+          # Only the release commit's own run may tag it: another run would build the wrong commit.
+          skip-github-release: "${{ !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
 
   # One version for the app, the zip and the tag: a release's own, or for a push to main, the
   # version release-please has pending plus "-prerelease.<run>". The build number is the run
@@ -155,6 +163,10 @@ jobs:
   publish:
     needs: [release-please, version, sign-update]
     if: ${{ !cancelled() && needs.sign-update.result == 'success' }}
+    # A release and a merge can finish together, and both change the appcast and the prereleases.
+    concurrency:
+      group: publish
+      queue: max
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -222,6 +234,7 @@ jobs:
           fi
           python3 scripts/appcast.py appcast-branch/appcast.xml "$CHANNEL" "$SEMVER" "$BUILD" "$url" "$LENGTH" "$SIGNATURE" "$notes" "$min_os"
           git -C appcast-branch add appcast.xml
+          git -C appcast-branch diff --cached --quiet && exit 0
           git -C appcast-branch commit -m "chore: appcast $SEMVER ($CHANNEL)"
           git -C appcast-branch push origin appcast
           echo "Appcast: $SEMVER on $CHANNEL" >> "$GITHUB_STEP_SUMMARY"

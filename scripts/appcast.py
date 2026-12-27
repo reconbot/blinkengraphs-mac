@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts one release into the Sparkle appcast, replacing the item of its channel (docs/adr/0005).
+"""Puts one release into the Sparkle appcast, replacing its channel's item unless that is newer (docs/adr/0005).
 
 The appcast holds at most two items: the newest release, and the newest prerelease on Sparkle's
 `prerelease` channel, which only copies that opted in read. Sparkle offers the highest
@@ -38,6 +38,9 @@ def main() -> None:
     for item in feed.findall("item"):
         tag = item.find(q("channel"))
         if (tag.text if tag is not None else "stable") == channel:
+            if int(item.findtext(q("version"))) > int(build):
+                print(f"{channel} already offers a newer build than {build}; left as it is.")
+                return
             feed.remove(item)
 
     item = ET.SubElement(feed, "item")

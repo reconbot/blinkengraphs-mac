@@ -8,6 +8,7 @@ The owner asked for a release pipeline comparable to Windows and automatic updat
 
 - **Releases**: release-please cuts tag `v1.0.0` as a draft; `release.yml` attaches `blinkengraphs-1.0.0-mac.zip`, then publishes.
 - **Each other push to `main`** (but see [ADR 0016](0016-each-ci-run-earns-its-minutes.md)) publishes prerelease `v1.0.0-prerelease.123` of the version release-please has pending (else the last release's next patch), plus the workflow run number. The five newest are kept.
+- **A tagged release doesn't wait for the last merge's prerelease.** Each has its own concurrency group in `release.yml`, because in the shared one a release waited up to 11 minutes, and a merge cancels a release still waiting. Merges still share a group, so only the newest one waiting builds. Publishing is one at a time, and the appcast never swaps a build for an older one.
 - **`CFBundleShortVersionString`** is that version. **`CFBundleVersion`** is the run number: it only grows, so Sparkle, which compares `CFBundleVersion`, ranks a release above every prerelease built before it. A local build says 1.
 - Each zip is one universal app (Apple silicon and Intel) with a GitHub build-provenance attestation (`gh attestation verify`).
 
