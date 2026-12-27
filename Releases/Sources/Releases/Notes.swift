@@ -35,12 +35,15 @@ public struct Notes: Equatable, Sendable {
             } else if line.hasPrefix("## ") || line.hasPrefix("<!--") {
                 inside = false
             } else if inside, line.hasPrefix("* ") || line.hasPrefix("- ") {
-                let item = Self.plain(line.dropFirst(2))
+                let item = Self.plain(line.dropFirst(2).prefix(Self.longestItem))
                 if !item.isEmpty { groups[groups.count - 1].items.append(item) }
             }
         }
         self.init(version: version, groups: groups.filter { !$0.items.isEmpty })
     }
+
+    /// Finding the links in an item takes time that grows with the square of its length.
+    private static let longestItem = 1000
 
     /// "**panel:** the Panel … ([#44](…)) ([bd280bd](…))" as "The Panel …".
     static func plain(_ item: Substring) -> String {
