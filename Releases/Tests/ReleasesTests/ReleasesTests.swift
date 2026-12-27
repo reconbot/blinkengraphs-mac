@@ -73,3 +73,10 @@ private func pick(_ releases: [[String: Any]], current: String, prereleases: Boo
     #expect(Notes(version: "1", body: body).groups == [.init(title: "Bug Fixes", items: ["It fits"])])
     #expect(Notes(version: "1", body: "Nothing user-facing yet.").groups.isEmpty)
 }
+
+@Test func anEndlessItemIsReadOnlySoFar() throws {
+    let start = ContinuousClock.now
+    let notes = Notes(version: "1.0.0", body: "### Features\n* " + String(repeating: "[a](", count: 30_000))
+    #expect(try #require(notes.groups.first?.items.first).count <= 1000)
+    #expect(ContinuousClock.now - start < .seconds(2))
+}
