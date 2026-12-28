@@ -10,6 +10,9 @@ on:
     paths: [spec, project.yml, MacMetrics/Package.swift, scripts/kit-vectors.sh, .github/workflows/vectors.yml]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: vectors-${{ github.ref }}
   cancel-in-progress: true
