@@ -60,7 +60,8 @@ struct PathStrip: View {
     }
 
     private func detail(_ s: PathLine.Stop) -> String {
-        guard let loss = s.loss else { return link ?? "" }
+        // The Gateway has none when its silence is no loss.
+        guard let loss = s.loss else { return s.kind == .device ? link ?? "" : "ignores ping" }
         return "\(s.rttMs.map { "\(RTT.display($0)) ms" } ?? "—") · \(Format.percent(loss * 100))"
     }
 }
