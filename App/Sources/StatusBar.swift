@@ -12,6 +12,8 @@ final class StatusBar: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private let selection = PanelSelection()
+    /// Sees clicks in other apps while the Panel is open.
+    private var outsideClicks: Any?
 
     init(monitor: Monitor, updates: Updates) {
         self.monitor = monitor
@@ -53,6 +55,8 @@ final class StatusBar: NSObject {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }
+
+    fileprivate func closePanel() { popover.performClose(nil) }
 
     /// The arrow and a margin come off the space between the menu bar and the Dock.
     private func fitScreen() {
@@ -171,6 +175,24 @@ extension StatusBar {
 }
 
 extension StatusBar: NSPopoverDelegate {
-    func popoverWillShow(_ notification: Notification) { monitor.panelOpen = true }
-    func popoverDidClose(_ notification: Notification) { monitor.panelOpen = false }
+    func popoverWillShow(_ notification: Notification) {
+        monitor.panelOpen = true
+        // `.transient` closes on a click elsewhere only while this app is active, and a menu bar app
+        // often isn't. Global monitors for the mouse need no permission.
+        guard outsideClicks == nil else { return }
+        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
+            [weak self] _ in
+            MainActor.assumeIsolated {
+                // Add Theme's file dialog can run in another process; a click there isn't leaving.
+                guard NSApp.modalWindow == nil else { return }
+                self?.closePanel()
+            }
+        }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        monitor.panelOpen = false
+        if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
+        outsideClicks = nil
+    }
 }
