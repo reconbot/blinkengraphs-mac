@@ -83,9 +83,10 @@ extension Dashboard {
     private static func rounds(
         _ m: inout Measurements, rtt: Double?, at t: Double, link: Link, random: inout Seeded
     ) {
-        // The Diagnostics' own Probes, so their stats key matches the schedule's.
+        // The Diagnostics' own Probes and the second Reference Hosts, so their stats key matches the schedule's.
+        let scheduled = m.schedule
         func member(_ url: String) -> Probe? {
-            SpecResources.defaults.diagnostics.members.first { $0.entry.url.url == url }?.entry.url
+            scheduled.first { $0.probe.url == url }?.probe
         }
         let results: [(String, Double?)] = [
             ("icmp://gateway", 1.5 + random.next() * 3),
@@ -93,6 +94,10 @@ extension Dashboard {
             ("icmp://[2606:4700:4700::1111]", rtt.map { $0 + 2.5 }),
             ("https://1.1.1.1/", rtt.map { $0 * 3 + 4 }),
             ("https://[2606:4700:4700::1111]/", rtt.map { $0 * 3 + 6 }),
+            ("icmp://8.8.8.8", rtt.map { $0 + 1.5 }),
+            ("icmp://[2001:4860:4860::8888]", rtt.map { $0 + 3 }),
+            ("https://8.8.8.8/", rtt.map { $0 * 3 + 8 }),
+            ("https://[2001:4860:4860::8888]/", rtt.map { $0 * 3 + 10 }),
             ("dns://1.1.1.1", rtt.map { $0 + 0.8 }),
             ("dns://system", rtt.map { $0 + 6 }),
         ]

@@ -13,7 +13,7 @@ blinkengraphs puts live CPU, memory, disk, network and latency graphs in the men
 </p>
 
 <p align="center">
-  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-isp-loss-overview.png" width="380" alt="The Panel during a provider fault: Gateway OK, 1.1.1.1 losing 23%: ISP problem">
+  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-isp-loss-overview.png" width="380" alt="The Panel during a provider fault: Your provider is losing 23% of packets">
   &nbsp;
   <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-system.png" width="380" alt="The System tab with the CPU pinned at 96%, a bar per core and the busiest processes">
 </p>
