@@ -18,6 +18,8 @@ final class StatusBar: NSObject {
         super.init()
         popover.behavior = .transient
         popover.delegate = self
+        // Before the first layout, so the first opening isn't sized to the whole tab.
+        fitScreen()
         let hosting = NSHostingController(
             rootView: Themed { LivePanel(monitor: monitor, updates: updates, selection: selection) })
         // The popover follows the tab's height as it changes.
@@ -46,8 +48,16 @@ final class StatusBar: NSObject {
 
     private func open() {
         guard let button = item.button else { return }
+        selection.range = PanelSelection.defaultRange
+        fitScreen()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    /// The arrow and a margin come off the space between the menu bar and the Dock.
+    private func fitScreen() {
+        let screen = item.button?.window?.screen ?? NSScreen.main
+        selection.maxHeight = max((screen?.visibleFrame.height ?? 800) - 30, 300)
     }
 
     /// Windows' tray menu: Open, Settings, then Quit (win app/src/win.rs).

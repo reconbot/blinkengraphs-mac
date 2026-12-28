@@ -17,8 +17,6 @@ enum ScreenshotRun {
 
     static func run(scenarios: URL, out: URL) {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        // Ranged graphs show the fixture's two minutes.
-        UserDefaults.standard.set(GraphRange.oneMinute.rawValue, forKey: AppSettings.Key.range)
         let files = ((try? FileManager.default.contentsOfDirectory(at: scenarios, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         var index = "| Scenario | Menu bar | Overview | System | Network | Rules |\n|---|---|---|---|---|---|\n"
@@ -70,7 +68,10 @@ enum ScreenshotRun {
         var cells: [String] = []
         for appearance in [Appearance.dark, .light] {
             let name = "panel-settings\(appearance == .light ? "-light" : "").png"
-            render(dashboard: dashboard, tab: .settings, appearance: appearance, to: out.appendingPathComponent(name))
+            // On a tall screen the scrolling Panel is as tall as its tab, no taller.
+            render(
+                dashboard: dashboard, tab: .settings, appearance: appearance, maxHeight: 2000,
+                to: out.appendingPathComponent(name))
             cells.append("![Settings, \(appearance == .light ? "light" : "dark")](\(name))")
         }
         // A newer release: folded and unfolded on the Overview, then in Settings while a check runs.
@@ -108,6 +109,10 @@ enum ScreenshotRun {
                     to: out.appendingPathComponent("theme-hacker-\(tab.rawValue.lowercased()).png"))
             }
             UserDefaults.standard.set(chosen, forKey: AppSettings.Key.themeDark)
+            // On a screen shorter than the tab: the Verdict and footer stay, the tab scrolls.
+            render(
+                dashboard: hacker, tab: .network, appearance: .light, maxHeight: 600,
+                to: out.appendingPathComponent("panel-short-screen.png"))
         }
         icon(to: out.appendingPathComponent("app-icon.png"))
         cells.append("![App icon](app-icon.png)")
@@ -118,6 +123,7 @@ enum ScreenshotRun {
         index += " |\n"
         index += "\n| Hacker, Overview | Hacker, Network |\n|---|---|\n"
         index += "| ![Hacker, Overview](theme-hacker-overview.png) | ![Hacker, Network](theme-hacker-network.png) |\n"
+        index += "\n| On a short screen |\n|---|\n| ![Network, scrolling](panel-short-screen.png) |\n"
         try? index.write(to: out.appendingPathComponent("index.md"), atomically: true, encoding: .utf8)
         exit(0)
     }
@@ -147,14 +153,17 @@ enum ScreenshotRun {
     /// Hosts the Panel in an offscreen window, so AppKit-backed controls draw as they do on screen.
     private static func render(
         dashboard: Dashboard, tab: PanelTab, appearance: Appearance, hover: Double? = nil, hopHover: Double? = nil,
-        walkOpen: Bool = false, notesOpen: Bool = false, updates: Updates = Updates(offline: true), to url: URL
+        walkOpen: Bool = false, notesOpen: Bool = false, maxHeight: Double? = nil,
+        updates: Updates = Updates(offline: true), to url: URL
     ) {
         UserDefaults.standard.set(appearance.rawValue, forKey: AppSettings.Key.appearance)
         let host = NSHostingView(
             rootView: Themed {
                 PanelView(
                     dashboard: dashboard, updates: updates,
-                    selection: PanelSelection(tab, walkOpen: walkOpen, notesOpen: notesOpen))
+                    // Ranged graphs show the fixture's two minutes.
+                    selection: PanelSelection(
+                        tab, walkOpen: walkOpen, notesOpen: notesOpen, range: .oneMinute, maxHeight: maxHeight))
             }
             .environment(\.graphHoverPreview, hover)
             .environment(\.hopHoverPreview, hopHover))

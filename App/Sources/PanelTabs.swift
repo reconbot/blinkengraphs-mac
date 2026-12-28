@@ -179,7 +179,7 @@ private struct ConnectionCard: View {
 struct SystemTab: View {
     let dashboard: Dashboard
     @AppStorage(AppSettings.Key.processSort) private var sort = ProcessSort.impact
-    @AppStorage(AppSettings.Key.range) private var range = GraphRange.fifteenMinutes
+    @Binding var range: GraphRange
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -351,7 +351,7 @@ private struct ImpactBar: View {
 /// it with the kit's shared network code.
 struct NetworkTab: View {
     let dashboard: Dashboard
-    @AppStorage(AppSettings.Key.range) private var range = GraphRange.fifteenMinutes
+    @Binding var range: GraphRange
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -563,7 +563,7 @@ struct SettingsTab: View {
                         Button("Remove") { store.remove(id) }.buttonStyle(.link)
                     }
                 }
-                Button("Add Theme…", action: addTheme).buttonStyle(.link)
+                Button("Add Theme…", action: addTheme)
                 if let refusal { Text(refusal).font(.caption).foregroundStyle(palette.severity(.warn)) }
             }
             Card {
@@ -581,7 +581,10 @@ struct SettingsTab: View {
             Card {
                 CardHeader(title: "Startup")
                 Toggle("Start at login", isOn: Binding(get: { startAtLogin }, set: { setStartAtLogin($0) }))
-                Button("Install Command Line Tool…") { installCommandLine() }.buttonStyle(.link)
+            }
+            Card {
+                CardHeader(title: "Command line")
+                Button("Install Command Line Tool…") { installCommandLine() }
                 Text("Puts `blinkengraphs` and `blinken` in /usr/local/bin.")
                     .font(.caption).foregroundStyle(palette.textWeak)
             }

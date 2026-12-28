@@ -219,7 +219,7 @@ enum ExportCommand {
 enum SettingsCommand {
     static let domain = Control.bundleID
     static let keys = [
-        "appearance", "theme.light", "theme.dark", "panel.range", "panel.processSort", "diagnostics.via",
+        "appearance", "theme.light", "theme.dark", "panel.processSort", "diagnostics.via",
         "UpdatesIncludePrereleases",
         "SUEnableAutomaticChecks",
     ]

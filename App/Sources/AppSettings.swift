@@ -10,7 +10,6 @@ enum AppSettings {
         static let themeLight = "theme.light"
         static let themeDark = "theme.dark"
         static let processSort = "panel.processSort"
-        static let range = "panel.range"
         static let via = "diagnostics.via"
     }
 
