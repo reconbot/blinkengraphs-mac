@@ -151,7 +151,7 @@ struct Sparkline: View {
                     color,
                     style: StrokeStyle(lineWidth: palette.style.lineWidth, lineJoin: .round, dash: palette.dash(section))
                 )
-                .shadow(color: color, radius: palette.style.glow)
+                .glowing(color, palette.style.glow)
             }
         }
     }
@@ -347,6 +347,7 @@ struct HistoryGraph: View {
                         color,
                         style: StrokeStyle(lineWidth: palette.style.lineWidth, lineJoin: .round, dash: palette.dash(line.section))
                     )
+                    .glowing(color, palette.style.glow)
                 }
                 // Where the tooltip reads: a guide at the hovered bucket and a dot on each line's value.
                 if let pointer, !all.isEmpty {

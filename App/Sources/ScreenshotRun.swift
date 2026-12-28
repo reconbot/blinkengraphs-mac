@@ -94,6 +94,21 @@ enum ScreenshotRun {
         render(
             dashboard: dashboard, tab: .settings, appearance: .dark, updates: checking,
             to: out.appendingPathComponent("panel-update-checking.png"))
+        // The Theme that turns on every part of the Style, over a path with each severity in it.
+        if let file = files.first(where: { $0.lastPathComponent.contains("isp-loss") }),
+            let data = try? Data(contentsOf: file), let loss = try? JSONDecoder().decode(Fixture.self, from: data)
+        {
+            let hacker = Dashboard(
+                loss, processes: processes(loss), name: "en0", kind: "Wi-Fi", addresses: ["192.168.1.24", "2001:db8::24"])
+            let chosen = UserDefaults.standard.string(forKey: AppSettings.Key.themeDark)
+            UserDefaults.standard.set("hacker", forKey: AppSettings.Key.themeDark)
+            for tab in [PanelTab.overview, .network] {
+                render(
+                    dashboard: hacker, tab: tab, appearance: .dark,
+                    to: out.appendingPathComponent("theme-hacker-\(tab.rawValue.lowercased()).png"))
+            }
+            UserDefaults.standard.set(chosen, forKey: AppSettings.Key.themeDark)
+        }
         icon(to: out.appendingPathComponent("app-icon.png"))
         cells.append("![App icon](app-icon.png)")
         index += "\n| Settings | Settings, light | App icon |\n|---|---|---|\n| " + cells.joined(separator: " | ") + " |\n"
@@ -101,6 +116,8 @@ enum ScreenshotRun {
         index += ["overview", "changes", "settings", "checking"].map { "![Update, \($0)](panel-update-\($0).png)" }
             .joined(separator: " | ")
         index += " |\n"
+        index += "\n| Hacker, Overview | Hacker, Network |\n|---|---|\n"
+        index += "| ![Hacker, Overview](theme-hacker-overview.png) | ![Hacker, Network](theme-hacker-network.png) |\n"
         try? index.write(to: out.appendingPathComponent("index.md"), atomically: true, encoding: .utf8)
         exit(0)
     }
