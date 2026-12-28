@@ -55,26 +55,20 @@ struct GlowingText: TextRenderer {
     }
 }
 
-/// The halo for text that shrinks or is cut to fit its place. `GlowingText` would fit it to the wider
-/// space its halo needs, past the edge it had to fit; here blurred copies lie behind it instead.
+/// The halo for text that shrinks or is cut to fit its place, or can be selected. `GlowingText` would
+/// fit the first two to the wider space its halo needs, past the edge they had to fit, and SwiftUI
+/// draws selectable text without it. A shadow, not `blur`, which `cacheDisplay` leaves out of CI's
+/// screenshots.
 private struct GlowingToFit: ViewModifier {
+    let color: Color?
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        let radius = palette.style.textGlow
-        ZStack {
-            if radius > 0 {
-                ForEach(Halo.blurs, id: \.self) { content.blur(radius: radius * $0) }
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
-            content
-        }
-        .textRenderer(GlowingText(radius: 0))
+        content.textRenderer(GlowingText(radius: 0)).glowing(color ?? palette.text, palette.style.textGlow)
     }
 }
 
 extension View {
-    /// Put this on text after its `lineLimit` or `minimumScaleFactor`.
-    func glowingToFit() -> some View { modifier(GlowingToFit()) }
+    /// Put this on text of one `color`, the text color if nil, after its `lineLimit` or `minimumScaleFactor`.
+    func glowingToFit(_ color: Color? = nil) -> some View { modifier(GlowingToFit(color: color)) }
 }

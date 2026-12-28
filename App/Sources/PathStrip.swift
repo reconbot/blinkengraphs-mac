@@ -37,9 +37,11 @@ struct PathStrip: View {
                 ForEach(Array(stops.enumerated()), id: \.offset) { _, s in
                     VStack(spacing: 1) {
                         Text(Self.name(s)).font(.caption.weight(.semibold)).foregroundStyle(palette.text)
+                            .glowingToFit()
                         Text(detail(s)).font(.caption2).monospacedDigit().foregroundStyle(palette.textWeak)
+                            .glowingToFit(palette.textWeak)
                     }
-                    .lineLimit(1).truncationMode(.middle).glowingToFit()
+                    .lineLimit(1).truncationMode(.middle)
                     .frame(maxWidth: .infinity)
                 }
             }

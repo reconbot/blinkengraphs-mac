@@ -70,7 +70,7 @@ struct OverviewTab: View {
                     Text(headline(s))
                         .monospacedDigit()
                         .foregroundStyle(tileColor(s))
-                        .lineLimit(1).minimumScaleFactor(0.7).glowingToFit()
+                        .lineLimit(1).minimumScaleFactor(0.7).glowingToFit(tileColor(s))
                 }
                 .font(.callout.weight(.semibold))
             // Each core now, muted, behind the history line in the text color with a halo, so the
@@ -165,7 +165,7 @@ private struct ConnectionCard: View {
             ForEach(dashboard.addresses, id: \.self) { a in
                 HStack {
                     Text("Local").foregroundStyle(palette.textWeak)
-                    Text(a).textSelection(.enabled)
+                    Text(a).textSelection(.enabled).glowingToFit()
                 }
                 .font(.caption)
             }
@@ -516,7 +516,7 @@ struct PublicAddressCard: View {
                 HStack {
                     Text(family == .ipv4 ? "IPv4" : "IPv6").foregroundStyle(palette.textWeak)
                     Spacer()
-                    Text(Self.text(r)).textSelection(.enabled)
+                    Text(Self.text(r)).textSelection(.enabled).glowingToFit()
                 }
                 .font(.caption)
             }
