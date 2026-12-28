@@ -57,14 +57,15 @@ targets:
         outputFiles:
           - $(SRCROOT)/App/Assets.xcassets/AppIcon.appiconset/icon-1024.png
     postBuildScripts:
-      # In Contents/Helpers: a case-insensitive volume would take Contents/MacOS/blinkengraphs for
-      # the app's own executable (docs/adr/0021). BUILD_CLI=NO skips it.
+      # In Contents/Helpers, beside the link that /usr/local/bin's links from before 3.0 lead to
+      # (docs/adr/0021). BUILD_CLI=NO skips both.
       - name: Build the command line
         # A clean environment: Xcode's settings would reach the C code Rust compiles.
         # Homebrew keeps its rustup off the PATH.
         script: |
           [ "${BUILD_CLI:-YES}" = NO ] && exit 0
-          /usr/bin/env -i PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/usr/local/opt/rustup/bin:/usr/bin:/bin" HOME="$HOME" DEVELOPER_DIR="$DEVELOPER_DIR" "$SRCROOT/scripts/build-cli.sh" "$TARGET_BUILD_DIR/$WRAPPER_NAME/Contents/Helpers/blinkengraphs" "$MARKETING_VERSION" $ARCHS
+          /usr/bin/env -i PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/usr/local/opt/rustup/bin:/usr/bin:/bin" HOME="$HOME" DEVELOPER_DIR="$DEVELOPER_DIR" "$SRCROOT/scripts/build-cli.sh" "$TARGET_BUILD_DIR/$WRAPPER_NAME/Contents/Helpers/blinken" "$MARKETING_VERSION" $ARCHS
+          ln -sf blinken "$TARGET_BUILD_DIR/$WRAPPER_NAME/Contents/Helpers/blinkengraphs"
         # Cargo knows what changed.
         basedOnDependencyAnalysis: false
     dependencies:

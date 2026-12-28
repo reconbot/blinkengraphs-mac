@@ -13,7 +13,7 @@ for arch in "$@"; do
   target=${arch/arm64/aarch64}-apple-darwin
   rustup target add "$target"
   cargo build --locked --release --target "$target"
-  built+=("target/$target/release/blinkengraphs")
+  built+=("target/$target/release/blinken")
 done
 mkdir -p "$(dirname "$out")"
 lipo -create "${built[@]}" -output "$out"

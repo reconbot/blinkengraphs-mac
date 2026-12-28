@@ -44,7 +44,7 @@ sign --preserve-metadata=entitlements "$b/XPCServices/Downloader.xpc"
 sign "$b/Autoupdate"
 sign "$b/Updater.app"
 sign "$sparkle"
-for helper in "$app"/Contents/Helpers/*; do sign "$helper"; done
+for helper in "$app"/Contents/Helpers/*; do [ -L "$helper" ] || sign "$helper"; done
 sign "$app"
 
 codesign --verify --deep --strict --verbose=2 "$app"
