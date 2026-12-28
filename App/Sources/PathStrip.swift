@@ -39,7 +39,7 @@ struct PathStrip: View {
                         Text(Self.name(s)).font(.caption.weight(.semibold)).foregroundStyle(palette.text)
                         Text(detail(s)).font(.caption2).monospacedDigit().foregroundStyle(palette.textWeak)
                     }
-                    .lineLimit(1).truncationMode(.middle)
+                    .lineLimit(1).truncationMode(.middle).glowingToFit()
                     .frame(maxWidth: .infinity)
                 }
             }

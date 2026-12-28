@@ -70,7 +70,7 @@ struct OverviewTab: View {
                     Text(headline(s))
                         .monospacedDigit()
                         .foregroundStyle(tileColor(s))
-                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .lineLimit(1).minimumScaleFactor(0.7).glowingToFit()
                 }
                 .font(.callout.weight(.semibold))
             // Each core now, muted, behind the history line in the text color with a halo, so the
@@ -113,7 +113,7 @@ private struct BusiestProcesses: View {
             ForEach(rows.sorted { impact($0) > impact($1) }.prefix(3)) { r in
                 HStack {
                     ImpactBar(score: impact(r))
-                    Text(r.name).lineLimit(1)
+                    Text(r.name).lineLimit(1).glowingToFit()
                     Spacer()
                     Text("\(Format.percent(r.cpu))  \(Format.bytes(Double(r.memoryBytes)))")
                         .font(.caption).monospacedDigit().foregroundStyle(.secondary)
@@ -135,7 +135,7 @@ struct RecentEvents: View {
             HStack(alignment: .firstTextBaseline) {
                 Circle().fill(palette.severity(e.severity)).frame(width: 7, height: 7)
                     .glowing(palette.severity(e.severity), palette.style.glow)
-                Text(e.headline).lineLimit(1)
+                Text(e.headline).lineLimit(1).glowingToFit()
                 Spacer()
                 Text(e.open ? "since \(time(e.start))" : "\(time(e.start))–\(time(e.end))")
                     .monospacedDigit().foregroundStyle(palette.textWeak)
@@ -311,7 +311,7 @@ private struct ProcessTable: View {
             ForEach(sorted(impact).prefix(12)) { r in
                 GridRow {
                     ImpactBar(score: impact(r))
-                    Text(r.name).lineLimit(1).frame(maxWidth: 170, alignment: .leading)
+                    Text(r.name).lineLimit(1).glowingToFit().frame(maxWidth: 170, alignment: .leading)
                     Text(Format.percent(r.cpu))
                     Text(Format.bytes(Double(r.memoryBytes)))
                     Text(r.diskBps > 0 ? Format.rate(r.diskBps) : "–")
@@ -424,7 +424,7 @@ struct LatencyCard: View {
                 HStack(spacing: 6) {
                     Circle().fill(palette.section(Palette.seriesSection(entry.slot))).frame(width: 6, height: 6)
                         .opacity(entry.graphed ? 1 : 0)
-                    Text(Self.name(entry)).lineLimit(1)
+                    Text(Self.name(entry)).lineLimit(1).glowingToFit()
                     Spacer()
                     Text(Self.reading(entry.probe, shot)).monospacedDigit()
                 }
@@ -474,7 +474,7 @@ struct HopTable: View {
                 GridRow {
                     Text("\(hop.ttl)").foregroundStyle(palette.textWeak)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(hop.addr.map { names[$0] ?? $0 } ?? "*").lineLimit(1).truncationMode(.middle)
+                        Text(hop.addr.map { names[$0] ?? $0 } ?? "*").lineLimit(1).truncationMode(.middle).glowingToFit()
                         if hop.addr != nil {
                             HopLatencyGraph(
                                 rtts: hop.rtts, top: top, window: window,

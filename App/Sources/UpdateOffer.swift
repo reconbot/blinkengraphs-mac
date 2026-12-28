@@ -70,7 +70,7 @@ struct UpdateStatus: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             HStack(spacing: 6) {
                 if updates.status == .checking { ProgressView().controlSize(.small) }
-                Text(text(now: context.date)).lineLimit(1).truncationMode(.tail).foregroundStyle(color)
+                Text(text(now: context.date)).lineLimit(1).truncationMode(.tail).glowingToFit().foregroundStyle(color)
             }
             .frame(height: 18)
             .help(text(now: context.date))
