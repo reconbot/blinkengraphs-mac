@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.0.0](https://github.com/reconbot/blinkengraphs-mac/compare/v2.2.0...v3.0.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* Settings installs `blinken` only. Links made before still work after an update, until the command line is installed again.
+
+### Features
+
+* the command line is called blinken ([#88](https://github.com/reconbot/blinkengraphs-mac/issues/88)) ([f9020d2](https://github.com/reconbot/blinkengraphs-mac/commit/f9020d2a953cea7f2f6d6cde60f27d8feae15fa9))
+
+
+### Performance Improvements
+
+* the app is stripped, its symbols ship apart, and SQLite is out ([#90](https://github.com/reconbot/blinkengraphs-mac/issues/90)) ([5f3a8ed](https://github.com/reconbot/blinkengraphs-mac/commit/5f3a8ede8edfb1e9ee0ad2aeca9b98e86c989352))
+
 ## [2.2.0](https://github.com/reconbot/blinkengraphs-mac/compare/v2.1.0...v2.2.0) (2026-12-28)
 
 
