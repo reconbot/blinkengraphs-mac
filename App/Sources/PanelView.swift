@@ -12,7 +12,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
-/// The Panel's chosen tab, held outside the view so the menu bar item's menu can open Settings.
+/// What the Panel is open on, held outside the view so the menu bar item can set it as it opens.
 @MainActor @Observable
 final class PanelSelection {
     var tab: PanelTab
@@ -20,10 +20,22 @@ final class PanelSelection {
     var walkOpen: Bool
     /// The change log is unfolded in the Overview's update offer.
     var notesOpen: Bool
-    init(_ tab: PanelTab = .overview, walkOpen: Bool = false, notesOpen: Bool = false) {
+    /// The ranged graphs' range, shared by System and Network. Not saved: each opening starts on
+    /// the default (docs/adr/0019).
+    var range: GraphRange
+    /// The tallest the Panel may be; past it the tab scrolls. Nil draws it whole.
+    var maxHeight: Double?
+    static let defaultRange = GraphRange.fifteenMinutes
+
+    init(
+        _ tab: PanelTab = .overview, walkOpen: Bool = false, notesOpen: Bool = false,
+        range: GraphRange = defaultRange, maxHeight: Double? = nil
+    ) {
         self.tab = tab
         self.walkOpen = walkOpen
         self.notesOpen = notesOpen
+        self.range = range
+        self.maxHeight = maxHeight
     }
 }
 
@@ -36,7 +48,8 @@ struct LivePanel: View {
     var body: some View { PanelView(dashboard: monitor.dashboard, updates: updates, selection: selection) }
 }
 
-/// The Panel: the Verdict above every tab, then the chosen tab.
+/// The Panel: the Verdict above every tab, then the chosen tab, which scrolls when the Panel
+/// would be taller than `selection.maxHeight`.
 struct PanelView: View {
     let dashboard: Dashboard
     let updates: Updates
@@ -55,6 +68,27 @@ struct PanelView: View {
             VerdictBanner(
                 findings: dashboard.findings, signIn: dashboard.signInURL,
                 walkOpen: selection.tab == .settings ? nil : $selection.walkOpen)
+            if selection.maxHeight == nil {
+                content
+            } else {
+                ScrollView(.vertical) { content }
+                    .scrollBounceBehavior(.basedOnSize)
+                    // Each tab starts at its top.
+                    .id(selection.tab)
+            }
+            Footer(dashboard: dashboard)
+        }
+        .padding(12)
+        .frame(width: Self.width)
+        // The popover asks for the ideal size: the whole tab's, cut to this.
+        .frame(maxHeight: selection.maxHeight.map { CGFloat($0) })
+        .graphTips()
+        .background(palette.background)
+        .foregroundStyle(palette.text)
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 10) {
             // Under the Verdict and over the tab, so the range picker below reads as the graphs'.
             if selection.walkOpen, selection.tab != .settings, !dashboard.network.walk.isEmpty {
                 RuleWalk(dashboard: dashboard, steps: dashboard.network.walk)
@@ -64,17 +98,11 @@ struct PanelView: View {
             }
             switch selection.tab {
             case .overview: OverviewTab(dashboard: dashboard, open: { selection.tab = $0 })
-            case .system: SystemTab(dashboard: dashboard)
-            case .network: NetworkTab(dashboard: dashboard)
+            case .system: SystemTab(dashboard: dashboard, range: $selection.range)
+            case .network: NetworkTab(dashboard: dashboard, range: $selection.range)
             case .settings: SettingsTab(updates: updates)
             }
-            Footer(dashboard: dashboard)
         }
-        .padding(12)
-        .frame(width: Self.width)
-        .graphTips()
-        .background(palette.background)
-        .foregroundStyle(palette.text)
     }
 }
 
