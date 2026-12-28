@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.11.0...v2.0.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* the command line is the shared Rust one, and Settings exports History ([#80](https://github.com/reconbot/blinkengraphs-mac/issues/80))
+
+### Features
+
+* the command line is the shared Rust one, and Settings exports History ([#80](https://github.com/reconbot/blinkengraphs-mac/issues/80)) ([50026b8](https://github.com/reconbot/blinkengraphs-mac/commit/50026b890fcc2c69cac89107f2c275939cf7bef4))
+
 ## [1.11.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.10.0...v1.11.0) (2026-12-28)
 
 
