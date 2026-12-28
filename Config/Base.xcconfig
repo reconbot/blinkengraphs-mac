@@ -3,7 +3,7 @@
 BUNDLE_ID_PREFIX = io.github.reconbot
 // Verifies every update's EdDSA signature (docs/adr/0005); the private half is the repo secret
 // SPARKLE_ED_KEY, and the release workflow checks the two belong together.
-SPARKLE_PUBLIC_KEY = 
+SPARKLE_PUBLIC_KEY = 664vnRvhDTCPxZuEgRQw/Ir4J9lqJRVlqTpWXj9P26Y=
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =

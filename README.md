@@ -37,7 +37,7 @@ Needs macOS 26 or later, on Apple silicon or Intel.
 3. Open it. macOS blocks it the first time, because the app isn't notarized by Apple yet ([ADR 0002](docs/adr/0002-ad-hoc-signed-outside-the-app-store.md)). Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway** ([Apple's instructions](https://support.apple.com/en-us/102445)).
 4. The graphs appear in the menu bar. To keep them there, turn on **Settings › Start at login** in the Panel.
 
-**Updating:** a newer release shows on the Overview with what's new in it. The app can't install it yet: Download opens its page, and you replace the old app with the new one. Self-update is built and waits on a signing key ([ADR 0005](docs/adr/0005-releases-and-self-update.md)).
+**Updating:** a newer release shows on the Overview with what's new in it, and Update installs it. Version 1.10.0 and earlier can't install it: there, Download opens its page, and you replace the old app with the new one, once ([ADR 0005](docs/adr/0005-releases-and-self-update.md)).
 
 <details><summary>From a terminal</summary>
 
