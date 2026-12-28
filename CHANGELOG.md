@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.9.3...v1.10.0) (2026-12-28)
+
+
+### Features
+
+* Hacker's text, dots and graph lines glow ([#70](https://github.com/reconbot/blinkengraphs-mac/issues/70)) ([bc3340e](https://github.com/reconbot/blinkengraphs-mac/commit/bc3340ec523f962fcc259d3766c5e63710fc90e9))
+
 ## [1.9.3](https://github.com/reconbot/blinkengraphs-mac/compare/v1.9.2...v1.9.3) (2026-12-27)
 
 
