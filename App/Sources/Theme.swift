@@ -135,6 +135,7 @@ struct Themed<Content: View>: View {
             .environment(\.palette, Palette(tokens: drawn.theme.colors(drawn.set), style: drawn.theme.style))
             .environment(\.colorScheme, drawn.set == .dark ? .dark : .light)
             .fontDesign(drawn.theme.style.monospace ? .monospaced : nil)
+            .textRenderer(GlowingText(radius: drawn.theme.style.textGlow))
     }
 }
 

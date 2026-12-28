@@ -134,6 +134,7 @@ struct RecentEvents: View {
         ForEach(Array(episodes.enumerated()), id: \.offset) { _, e in
             HStack(alignment: .firstTextBaseline) {
                 Circle().fill(palette.severity(e.severity)).frame(width: 7, height: 7)
+                    .glowing(palette.severity(e.severity), palette.style.glow)
                 Text(e.headline).lineLimit(1)
                 Spacer()
                 Text(e.open ? "since \(time(e.start))" : "\(time(e.start))–\(time(e.end))")

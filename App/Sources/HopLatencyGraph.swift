@@ -40,7 +40,9 @@ struct HopLatencyGraph: View {
                 area.addLine(to: CGPoint(x: points[0].x, y: size.height))
                 area.closeSubpath()
                 ctx.fill(area, with: .color(color.opacity(style.fillOpacity)))
-                ctx.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: width, lineJoin: .round))
+                ctx.glowing(style.glow) {
+                    $0.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: width, lineJoin: .round))
+                }
             }
             if let age, age < rtts.count {
                 let sweep = rtts.count - 1 - age
