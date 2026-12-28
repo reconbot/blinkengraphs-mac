@@ -6,5 +6,9 @@ The owner asked for screenshots in CI like Windows' ([win ADR 0004](https://gith
 
 - **Offscreen window, not `ImageRenderer`:** `ImageRenderer` draws AppKit-backed controls, such as segmented pickers and menus, as placeholders. An `NSHostingView` in a borderless window, captured with `cacheDisplay`, draws them as on screen. The `macos-26` runner has a window server.
 - **Fixtures hold no processes**, so the run invents five that fit the scenario's load. The Verdict is the rules' own, unsettled, since a fixture has no clock to settle on.
-- `screenshots.yml` pushes them to the `ci-screenshots` branch, at the commit's SHA and, for `main`, at `main/`, which the README shows. A pull request with the `screenshots` label gets a comment with them ([ADR 0016](0016-each-ci-run-earns-its-minutes.md)).
-- After each release and prerelease publishes, `release-screenshots.yml` appends every screenshot of the commit it ships to the release notes, as Windows does. It reads the nearest commit with screenshots, since `screenshots.yml` skips some.
+- A pull request renders with the `screenshots` label ([ADR 0016](0016-each-ci-run-earns-its-minutes.md)).
+- **Pictures stay out of a clone.** A clone downloads every branch, and one `ci-screenshots` branch that kept every render had grown to 369 MB beside 0.4 MB of code.
+  - **A pull request's** go to `screenshots-pr-<number>`, one commit that each render replaces, and a comment shows them. `clean-screenshots.yml` deletes the branch a day after the pull request closes, merged or not, and the comment's pictures break.
+  - **`main`'s** are a workflow artifact, kept 30 days.
+  - **A release** carries them all in `blinkengraphs-<version>-screenshots.zip`, from its nearest rendered ancestor. Its notes show none.
+  - **The README's** are the files in `docs/screenshots/`. `readme-screenshots.yml` puts `main`'s newest on the release pull request, so they change with each release. The spec's README shows some of them too.

@@ -9,13 +9,13 @@
 blinkengraphs puts live CPU, memory, disk, network and latency graphs in the menu bar. When something feels slow, click them: it says in plain words where the trouble is.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/meters-isp-loss.png" width="284" alt="Menu bar graphs: CPU, memory, disk, network, and latency in orange and red">
+  <img src="docs/screenshots/meters-isp-loss.png" width="284" alt="Menu bar graphs: CPU, memory, disk, network, and latency in orange and red">
 </p>
 
 <p align="center">
-  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-isp-loss-overview.png" width="380" alt="The Panel during a provider fault: Your provider is losing 23% of packets">
+  <img align="top" src="docs/screenshots/panel-isp-loss-overview.png" width="380" alt="The Panel during a provider fault: Your provider is losing 23% of packets">
   &nbsp;
-  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-cpu-pinned-system.png" width="380" alt="The System tab with the CPU pinned at 96%, a bar per core and the busiest processes">
+  <img align="top" src="docs/screenshots/panel-cpu-pinned-system.png" width="380" alt="The System tab with the CPU pinned at 96%, a bar per core and the busiest processes">
 </p>
 
 <p align="center"><sub>Left: a fault at the internet provider. Right: an overloaded Mac.</sub></p>
@@ -53,9 +53,9 @@ Needs macOS 26 or later, on Apple silicon or Intel.
 - **Settings** has the Light and Dark Themes, and can add your own.
 
 <p align="center">
-  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-isp-loss-network.png" width="320" alt="The Network tab: latency, throughput, and a graph for each router on the way, showing where loss begins">
+  <img align="top" src="docs/screenshots/panel-isp-loss-network.png" width="320" alt="The Network tab: latency, throughput, and a graph for each router on the way, showing where loss begins">
   &nbsp;
-  <img align="top" src="https://raw.githubusercontent.com/reconbot/blinkengraphs-mac/ci-screenshots/main/panel-idle-overview-light.png" width="380" alt="The Overview in light mode: All clear">
+  <img align="top" src="docs/screenshots/panel-idle-overview-light.png" width="380" alt="The Overview in light mode: All clear">
 </p>
 
 If macOS asks to let blinkengraphs find devices on your local network, allow it: that is how it checks your router. Blocked checks show as denied, never as loss.
@@ -112,7 +112,7 @@ scripts/kit-vectors.sh                  # the shared core against this app's spe
 
 Built with Swift, SwiftUI and AppKit, and distributed outside the Mac App Store because the App Sandbox blocks the per-process view. The vocabulary, Verdict rules, test vectors and design tokens come from the [spec](https://github.com/reconbot/blinkengraphs); the rules code is [blinkengraphs-kit](https://github.com/reconbot/blinkengraphs-kit), shared with iOS, and CI runs the spec's vectors against it. Decisions are in [`docs/adr/`](docs/adr/).
 
-Every push to `main` publishes a prerelease and renders these screenshots from demo data ([ADR 0010](docs/adr/0010-ci-screenshots.md)).
+Every push to `main` publishes a prerelease. CI renders these screenshots from demo data for each release ([ADR 0010](docs/adr/0010-ci-screenshots.md)).
 
 ## License
 
