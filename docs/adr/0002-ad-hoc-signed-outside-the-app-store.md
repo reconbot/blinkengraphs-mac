@@ -1,6 +1,6 @@
 # Ad-hoc signed, outside the App Store
 
-**Status:** accepted
+**Status:** accepted; [ADR 0020](0020-developer-id-and-notarization.md) signs releases with Developer ID. Local and pull request builds stay ad-hoc signed
 
 The App Sandbox blocks the per-process view and some system counters, so the app ships outside the Mac App Store, unsandboxed. Until a Developer ID certificate exists it is **ad-hoc signed** (`CODE_SIGN_IDENTITY = -`): Apple silicon runs no unsigned native code ([Apple: macOS Big Sur 11.0.1 universal apps release notes](https://developer.apple.com/documentation/macos-release-notes/macos-big-sur-11_0_1-universal-apps-release-notes)), and an ad-hoc signature needs no Apple account.
 

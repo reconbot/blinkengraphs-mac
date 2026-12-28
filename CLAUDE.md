@@ -17,7 +17,7 @@ The rules code is reconbot/blinkengraphs-kit's `BlinkengraphsCore`, and its `Bli
 
 Local checks: `scripts/kit-vectors.sh`, `swift format lint --strict -r App CLI Shared MacMetrics Releases` (`swift format format -i` fixes it), `swift test --package-path Releases` and `swift test --package-path MacMetrics` (macOS only: it reads kernel counters); on Linux, `swiftc -frontend -parse App/**/*.swift` catches syntax errors and CI is the first build of the app. Where a Swift toolchain is on `PATH` (`swift --version`), run these before pushing; CI is the second check. On Linux with none, unpack the swift.org release tarball for the distro to `/opt/swift` and add `/opt/swift/usr/bin` to `PATH`.
 
-Releases and self-update (Sparkle, an appcast on the `appcast` branch) are ADR 0005; never push to `appcast` by hand.
+Releases and self-update (Sparkle, an appcast on the `appcast` branch) are ADR 0005; never push to `appcast` by hand. Developer ID signing and notarization are ADR 0020; setup and the yearly certificate renewal are in `docs/signing.md`. A program added to the app goes in `Contents/Helpers`, where `scripts/sign-app.sh` signs it.
 
 macOS Local Network Privacy can block Gateway Probes: report them as `denied`, never as loss.
 

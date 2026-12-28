@@ -1,7 +1,7 @@
 name: release
 # release-please cuts tagged releases from Conventional Commits; every other push to main
-# publishes a prerelease of the next version (docs/adr/0005). Each one carries the universal,
-# ad-hoc-signed app as a zip (docs/adr/0002) and goes into the Sparkle appcast.
+# publishes a prerelease of the next version (docs/adr/0005). Each one carries the universal app
+# as a zip, signed with Developer ID and notarized (docs/adr/0020), and goes into the Sparkle appcast.
 on:
   push:
     branches: [main]
@@ -120,10 +120,107 @@ jobs:
           path: dist/
           retention-days: 3
 
+  # Developer ID signing and notarization (docs/adr/0020; setup in docs/signing.md). The build job
+  # runs the repo's code and its packages, so it holds no secrets. Until APPLE_TEAM_ID is set this
+  # is skipped, and the build's ad-hoc signature ships.
+  sign-app:
+    needs: [version, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && vars.APPLE_TEAM_ID != '' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    environment: publish
+    permissions:
+      contents: read
+    env:
+      APP: dist/Blinkengraphs.app
+      ZIP: dist/blinkengraphs-${{ needs.version.outputs.semver }}-mac.zip
+    steps:
+      # The workflow's own commit, not inputs.tag: an old tag has no signing script.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: scripts/sign-app.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dist
+          path: dist
+      - name: Sign
+        env:
+          CERTIFICATE: ${{ secrets.DEVELOPER_ID_CERTIFICATE }}
+          KEY: ${{ secrets.DEVELOPER_ID_KEY }}
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          for name in CERTIFICATE KEY; do
+            [ -n "${!name}" ] || { echo "::error::Secret DEVELOPER_ID_$name is not set in the publish environment (docs/signing.md)"; exit 1; }
+          done
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/id.pem"' EXIT
+          printf '%s' "$CERTIFICATE" | base64 -D > "$RUNNER_TEMP/id.cer"
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/id.pem"
+          # Apple's G2 certificates last a year. Copies already signed keep working past it.
+          expires=$(openssl x509 -inform DER -in "$RUNNER_TEMP/id.cer" -noout -enddate | cut -d= -f2)
+          openssl x509 -inform DER -in "$RUNNER_TEMP/id.cer" -noout -checkend 0 >/dev/null \
+            || { echo "::error title=Certificate expired::The Developer ID certificate expired $expires; renew it (docs/signing.md)"; exit 1; }
+          openssl x509 -inform DER -in "$RUNNER_TEMP/id.cer" -noout -checkend $((45 * 86400)) >/dev/null \
+            || echo "::warning title=Certificate expires soon::The Developer ID certificate expires $expires; renew it (docs/signing.md)"
+          ditto -x -k "$ZIP" dist
+          scripts/sign-app.sh "$APP" "$RUNNER_TEMP/id.cer" "$RUNNER_TEMP/id.pem" "$TEAM"
+      - name: Notarize and staple
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for name in KEY_ID ISSUER_ID KEY_P8; do
+            [ -n "${!name}" ] || { echo "::error::Secret ASC_$name is not set in the publish environment (docs/signing.md)"; exit 1; }
+          done
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/key.p8"
+          auth=(--key "$RUNNER_TEMP/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER_ID")
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/upload.zip"
+          # Exits 0 even when Apple refuses the app, so the status decides.
+          xcrun notarytool submit "$RUNNER_TEMP/upload.zip" "${auth[@]}" --wait --timeout 60m --output-format json > result.json || true
+          cat result.json; echo
+          if [ "$(jq -r '.status // empty' result.json)" != Accepted ]; then
+            id=$(jq -r '.id // empty' result.json)
+            [ -z "$id" ] || xcrun notarytool log "$id" "${auth[@]}" || true
+            echo "::error title=Not notarized::Apple did not accept the app; its reasons are above (docs/signing.md)"
+            exit 1
+          fi
+          # The ticket goes inside the app, so its first open needs no internet.
+          xcrun stapler staple "$APP"
+          # Zipped again: the first zip holds the app without its ticket.
+          rm "$ZIP"
+          ditto -c -k --keepParent "$APP" "$ZIP"
+      - name: Gatekeeper accepts it, and it runs
+        run: |
+          mkdir "$RUNNER_TEMP/check"
+          ditto -x -k "$ZIP" "$RUNNER_TEMP/check"
+          app="$RUNNER_TEMP/check/Blinkengraphs.app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app" 2>&1 | tee verdict.txt
+          grep -q 'source=Notarized Developer ID' verdict.txt
+          "$app/Contents/Helpers/blinkengraphs" --help > /dev/null
+          # The hardened runtime loads only frameworks from the same team: Sparkle must still load.
+          "$app/Contents/MacOS/Blinkengraphs" & pid=$!
+          sleep 10
+          kill "$pid" || { echo "::error::the signed app quit within 10 seconds"; exit 1; }
+          echo "Signed with Developer ID and notarized" >> "$GITHUB_STEP_SUMMARY"
+      # Takes the place of the build's ad-hoc one.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dist
+          path: ${{ env.ZIP }}
+          retention-days: 3
+          overwrite: true
+
   # Signs the zip for Sparkle. No checkout and no build run here: only this job sees the key.
   sign-update:
-    needs: [version, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [version, build, sign-app]
+    # Skipped is signing not set up yet; a failure publishes nothing.
+    if: ${{ !cancelled() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign-app.result) }}
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
@@ -184,7 +281,7 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: [release-please, version, sign-update, screenshots]
+    needs: [release-please, version, sign-app, sign-update, screenshots]
     if: ${{ !cancelled() && needs.sign-update.result == 'success' }}
     # A release and a merge can finish together, and both change the appcast and the prereleases.
     concurrency:
@@ -215,13 +312,15 @@ jobs:
           subject-path: dist/*.zip
       - name: publish the prerelease, keep the newest five
         if: needs.version.outputs.prerelease == 'true'
+        env:
+          NOTARIZED: ${{ needs.sign-app.result == 'success' }}
         run: |
           # release-please's pending release PR already holds the changelog since the last
           # release, so a prerelease's notes preview the next release's.
           last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
           gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
             --jq '.[] | select(.head.ref == "release-please--branches--main") | .body' > pending.md || : > pending.md
-          python3 .github/scripts/prerelease_notes.py "$last" "$GITHUB_SHA" "$GITHUB_REPOSITORY" < pending.md > notes.md
+          python3 .github/scripts/prerelease_notes.py "$last" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$NOTARIZED" < pending.md > notes.md
           gh release create "$TAG" dist/*.zip --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '[.[] | select(.prerelease and (.tag_name | test("-prerelease\\.")))] | sort_by(.created_at) | reverse | .[5:] | .[].tag_name' \
