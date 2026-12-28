@@ -97,7 +97,8 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         # No App Sandbox: it hides other processes and system counters (docs/adr/0002).
         ENABLE_APP_SANDBOX: NO
-        # Notarization needs the hardened runtime; turn it on with signing (docs/adr/0002).
+        # The release workflow turns it on when it signs (docs/adr/0020): with an ad-hoc signature
+        # the hardened runtime refuses to load Sparkle.framework.
         ENABLE_HARDENED_RUNTIME: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The icon render writes into the asset catalog, outside the script sandbox.
