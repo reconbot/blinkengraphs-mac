@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.11.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.10.0...v1.11.0) (2026-12-28)
+
+
+### Features
+
+* the app installs its own updates ([#76](https://github.com/reconbot/blinkengraphs-mac/issues/76)) ([7bf474d](https://github.com/reconbot/blinkengraphs-mac/commit/7bf474dce5f45c76aa9b14803a5ab14e8df8c4c1))
+* the spec's plain Verdict, judged by two hosts ([#74](https://github.com/reconbot/blinkengraphs-mac/issues/74)) ([f67e1fe](https://github.com/reconbot/blinkengraphs-mac/commit/f67e1fe00741438e5e4d045dc71a1cfe5e6ab622))
+
+
+### Bug Fixes
+
+* the Panel scrolls, closes on an outside click and opens on 15 minutes ([#72](https://github.com/reconbot/blinkengraphs-mac/issues/72)) ([a5ced1a](https://github.com/reconbot/blinkengraphs-mac/commit/a5ced1a73ecf32f5310ad5eaad4900a2d86e96ab))
+
 ## [1.10.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.9.3...v1.10.0) (2026-12-28)
 
 
