@@ -70,7 +70,7 @@ struct OverviewTab: View {
                     Text(headline(s))
                         .monospacedDigit()
                         .foregroundStyle(tileColor(s))
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .font(.callout.weight(.semibold))
             // Each core now, muted, behind the history line in the text color with a halo, so the
