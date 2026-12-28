@@ -105,6 +105,12 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The icon render writes into the asset catalog, outside the script sandbox.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+      configs:
+        Release:
+          # Strips the app's symbols, half its size, which `xcodebuild build` otherwise leaves in;
+          # a release carries them apart (docs/adr/0022).
+          DEPLOYMENT_POSTPROCESSING: YES
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
 schemes:
   Blinkengraphs:
     build:

@@ -11,7 +11,7 @@ name = "blinken"
 path = "src/main.rs"
 
 [dependencies]
-cli = { git = "https://github.com/reconbot/blinkengraphs-rs", rev = "cb66129e55579d8e3cb120874baa4fcd005d06ea" }
+cli = { git = "https://github.com/reconbot/blinkengraphs-rs", rev = "eb57d0229e15c3a3d7ec56f6353ef4624e338eab" }
 
 [profile.release]
 lto = true

@@ -116,16 +116,25 @@ jobs:
           [[ "$have" == *arm64* && "$have" == *x86_64* ]] || { echo "the command line is not universal: $have"; exit 1; }
           [ "$("$cli" version)" = "blinken $SEMVER" ]
           codesign --verify --deep --strict "$app"
+          scripts/check-symbols.sh "$app"
           key=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist")
           [ -n "$key" ] || echo "::warning title=No update key::SPARKLE_PUBLIC_KEY is empty in Config/Base.xcconfig; this build cannot update itself (scripts/update-key.sh)."
           echo "Blinkengraphs.app $SEMVER: $archs, $(du -sk "$app" | cut -f1) KB" | tee -a "$GITHUB_STEP_SUMMARY"
       - run: |
           mkdir -p dist
           ditto -c -k --keepParent DerivedData/Build/Products/Release/Blinkengraphs.app "dist/blinkengraphs-$SEMVER-mac.zip"
+          mkdir -p symbols
+          ditto -c -k --keepParent DerivedData/Build/Products/Release/Blinkengraphs.app.dSYM "symbols/blinkengraphs-$SEMVER-mac-symbols.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist
           path: dist/
+          retention-days: 3
+      # Apart from `dist`, which the signing job replaces.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dist-symbols
+          path: symbols/
           retention-days: 3
 
   # Developer ID signing and notarization (docs/adr/0020; setup in docs/signing.md). The build job
