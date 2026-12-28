@@ -3,16 +3,6 @@
   <channel>
     <title>blinkengraphs for macOS</title>
     <item>
-      <title>1.11.0-prerelease.69</title>
-      <pubDate>Mon, 28 Dec 2026 18:32:00 GMT</pubDate>
-      <sparkle:version>69</sparkle:version>
-      <sparkle:shortVersionString>1.11.0-prerelease.69</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/reconbot/blinkengraphs-mac/releases/tag/v1.11.0-prerelease.69</sparkle:releaseNotesLink>
-      <sparkle:channel>prerelease</sparkle:channel>
-      <enclosure url="https://github.com/reconbot/blinkengraphs-mac/releases/download/v1.11.0-prerelease.69/blinkengraphs-1.11.0-prerelease.69-mac.zip" length="5462031" type="application/octet-stream" sparkle:edSignature="LjectTGQU+D8yavb9RMQh/vMV0AtSRaCyHDTYhTcmJ3TLxzShXyWxrlwKrzAJcWgHUgA64ua4UqtrawA2H1pBQ==" />
-    </item>
-    <item>
       <title>1.11.0</title>
       <pubDate>Mon, 28 Dec 2026 18:55:06 GMT</pubDate>
       <sparkle:version>73</sparkle:version>
@@ -20,6 +10,16 @@
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <sparkle:releaseNotesLink>https://github.com/reconbot/blinkengraphs-mac/releases/tag/v1.11.0</sparkle:releaseNotesLink>
       <enclosure url="https://github.com/reconbot/blinkengraphs-mac/releases/download/v1.11.0/blinkengraphs-1.11.0-mac.zip" length="5462023" type="application/octet-stream" sparkle:edSignature="iVdW3rFq5foIFTb0frSvjpPyQeDJAza+OgjCr884d813QdV4JRBIoIP8SWT31L4ypmpJlnogLVB7PrVyvWweAg==" />
+    </item>
+    <item>
+      <title>2.0.0-prerelease.74</title>
+      <pubDate>Mon, 28 Dec 2026 19:13:11 GMT</pubDate>
+      <sparkle:version>74</sparkle:version>
+      <sparkle:shortVersionString>2.0.0-prerelease.74</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/reconbot/blinkengraphs-mac/releases/tag/v2.0.0-prerelease.74</sparkle:releaseNotesLink>
+      <sparkle:channel>prerelease</sparkle:channel>
+      <enclosure url="https://github.com/reconbot/blinkengraphs-mac/releases/download/v2.0.0-prerelease.74/blinkengraphs-2.0.0-prerelease.74-mac.zip" length="9792043" type="application/octet-stream" sparkle:edSignature="rNIFDLTmmq6BqYWZMYImcyItOMJZts4/auXxwBFVoO1jikN9+8YtgzNrZXfFH/asyeXjVu7Fce8jZFyXEsf0Cw==" />
     </item>
   </channel>
 </rss>
