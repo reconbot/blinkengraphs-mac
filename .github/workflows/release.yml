@@ -313,11 +313,20 @@ jobs:
           pattern: dist*
           merge-multiple: true
           path: dist
+      # The command line by itself (docs/adr/0021), out of the app so its signature is the app's:
+      # notarizing an app covers the programs in it.
+      - run: |
+          unzip -q "dist/blinkengraphs-$SEMVER-mac.zip" 'Blinkengraphs.app/Contents/Helpers/blinkengraphs' -d "$RUNNER_TEMP/app"
+          cp LICENSE "$RUNNER_TEMP/app/Blinkengraphs.app/Contents/Helpers/"
+          tar -C "$RUNNER_TEMP/app/Blinkengraphs.app/Contents/Helpers" --owner=0 --group=0 \
+            -czf "dist/blinkengraphs-cli-$SEMVER-mac.tar.gz" blinkengraphs LICENSE
       # Attestations need a public repository on user-owned accounts.
       - if: ${{ !github.event.repository.private }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
-          subject-path: dist/*.zip
+          subject-path: |
+            dist/*.zip
+            dist/*.tar.gz
       - name: publish the prerelease, keep the newest five
         if: needs.version.outputs.prerelease == 'true'
         env:
@@ -329,7 +338,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
             --jq '.[] | select(.head.ref == "release-please--branches--main") | .body' > pending.md || : > pending.md
           python3 .github/scripts/prerelease_notes.py "$last" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$NOTARIZED" < pending.md > notes.md
-          gh release create "$TAG" dist/*.zip --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+          gh release create "$TAG" dist/*.zip dist/*.tar.gz --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '[.[] | select(.prerelease and (.tag_name | test("-prerelease\\.")))] | sort_by(.created_at) | reverse | .[5:] | .[].tag_name' \
             | while read -r old; do gh release delete "$old" --cleanup-tag -y; done
@@ -338,7 +347,7 @@ jobs:
       - name: attach the zip, then publish the release
         if: needs.version.outputs.prerelease != 'true'
         run: |
-          gh release upload "$TAG" dist/*.zip --clobber
+          gh release upload "$TAG" dist/*.zip dist/*.tar.gz --clobber
           if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
             gh release edit "$TAG" --draft=false
           fi

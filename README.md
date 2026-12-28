@@ -62,7 +62,7 @@ If macOS asks to let blinkengraphs find devices on your local network, allow it:
 
 ## Command line
 
-**Settings › Install Command Line Tool…** puts `blinkengraphs`, and the short `blinken`, in `/usr/local/bin`. It is a program of its own, the same on Windows, macOS and Linux, and works whether or not the app is running ([ADR 0021](docs/adr/0021-the-command-line-is-the-shared-rust-one.md)).
+**Settings › Install Command Line Tool…** puts `blinkengraphs`, and the short `blinken`, in `/usr/local/bin`. It is a program of its own, the same on Windows, macOS and Linux, and works whether or not the app is running ([ADR 0021](docs/adr/0021-the-command-line-is-the-shared-rust-one.md)). To have it without the app, take `blinkengraphs-cli-…-mac.tar.gz` from the [latest release](https://github.com/reconbot/blinkengraphs-mac/releases/latest).
 
 `blinkengraphs example.com` checks one site. A target is a name, an address, `host:port` or a pasted link; `gateway` is your router.
 
