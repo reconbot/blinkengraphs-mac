@@ -2,8 +2,8 @@ import BlinkengraphsCore
 import BlinkengraphsNet
 import Foundation
 
-/// The user's settings, in the app's defaults domain under dotted keys, so the command line can
-/// read and write the same ones (`defaults read io.github.reconbot.blinkengraphs`).
+/// The user's settings, in the app's defaults domain under dotted keys, which `defaults read
+/// io.github.reconbot.blinkengraphs` shows and a configuration profile can manage.
 enum AppSettings {
     enum Key {
         static let appearance = "appearance"

@@ -543,6 +543,8 @@ struct SettingsTab: View {
     @AppStorage(AppSettings.Key.via) private var via = SpecResources.defaults.diagnostics.via
     @State private var startAtLogin = SMAppService.mainApp.status == .enabled
     @State private var refusal: String?
+    @State private var exporting = false
+    @State private var exported: String?
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -581,6 +583,12 @@ struct SettingsTab: View {
             Card {
                 CardHeader(title: "Startup")
                 Toggle("Start at login", isOn: Binding(get: { startAtLogin }, set: { setStartAtLogin($0) }))
+            }
+            Card {
+                CardHeader(title: "History")
+                Button("Export All…", action: export).disabled(exporting)
+                Text(exported ?? "Every stored 5-minute, hourly and daily row, as CSV or JSON Lines.")
+                    .font(.caption).foregroundStyle(palette.textWeak)
             }
             Card {
                 CardHeader(title: "Command line")
@@ -645,6 +653,14 @@ struct SettingsTab: View {
             refusal = "The file has neither a dark nor a light color set."
         } catch {
             refusal = "Not a blinkengraphs Theme file, or a format this version doesn't know."
+        }
+    }
+
+    private func export() {
+        exporting = true
+        Task {
+            if let result = await HistoryExport.run() { exported = result }
+            exporting = false
         }
     }
 

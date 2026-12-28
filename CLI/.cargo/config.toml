@@ -1,0 +1,4 @@
+# Read by the shared crates as they build (blinkengraphs-rs ADR 0002). scripts/build-cli.sh sets
+# the app's version over this one.
+[env]
+BLINKENGRAPHS_VERSION = "0.0.0-dev"

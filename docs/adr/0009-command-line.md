@@ -1,6 +1,6 @@
 # The command line ships inside the app and talks to it over a Unix socket
 
-**Status:** accepted
+**Status:** superseded by [ADR 0021](0021-the-command-line-is-the-shared-rust-one.md). Where it ships and how Settings installs it are unchanged; the socket and the commands that used it are gone.
 
 The owner asked for the `blinkengraphs` command line on the Mac, as on Windows ([win ADR 0024](https://github.com/reconbot/blinkengraphs-win/blob/main/docs/adr/0024-command-line-and-tray.md)).
 

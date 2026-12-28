@@ -35,7 +35,7 @@ jobs:
       - run: >
           xcodebuild build -project Blinkengraphs.xcodeproj -scheme Blinkengraphs
           -configuration Release -destination 'generic/platform=macOS' -derivedDataPath DerivedData
-          ARCHS=arm64
+          ARCHS=arm64 BUILD_CLI=NO
       # The app renders the spec's fixture scenarios and exits (docs/adr/0010).
       - run: >
           DerivedData/Build/Products/Release/Blinkengraphs.app/Contents/MacOS/Blinkengraphs

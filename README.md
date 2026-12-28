@@ -62,28 +62,22 @@ If macOS asks to let blinkengraphs find devices on your local network, allow it:
 
 ## Command line
 
-**Settings › Install Command Line Tool…** puts `blinkengraphs`, and the short `blinken`, in `/usr/local/bin` ([ADR 0009](docs/adr/0009-command-line.md)). Start with `blinkengraphs status`, or `blinkengraphs probe example.com` for a live graph in the terminal.
+**Settings › Install Command Line Tool…** puts `blinkengraphs`, and the short `blinken`, in `/usr/local/bin`. It is a program of its own, the same on Windows, macOS and Linux, and works whether or not the app is running ([ADR 0021](docs/adr/0021-the-command-line-is-the-shared-rust-one.md)). To have it without the app, take `blinkengraphs-cli-…-mac.tar.gz` from the [latest release](https://github.com/reconbot/blinkengraphs-mac/releases/latest).
 
-<details><summary>Every command</summary>
+`blinkengraphs example.com` checks one site. A target is a name, an address, `host:port` or a pasted link; `gateway` is your router.
 
-| Command | Does |
+| Command | Answers |
 |---|---|
-| `blinkengraphs` | its version and help |
-| `blinkengraphs start` | start the app, unless it is already running |
-| `blinkengraphs restart` | quit the running app, whatever its version, and start this one |
-| `blinkengraphs status` | the Verdict, each Section's reading, each Probe's latency and the Public Address; `--json` for scripts, as the spec's Verdict record with the rest beside it |
-| `blinkengraphs watch` | `status` every second until Ctrl+C; `--every S`, `--json` (one object per line) |
-| `blinkengraphs probe [URL ...]` | a live round-trip graph per Probe, as gping draws, above the hops of each `trace://`, as mtr lists them, with reverse DNS names. A Probe is a spec URL: `icmp://host`, `tcp://host:port`, `dns://host`, `http(s)://…` or `trace://host`; a bare host or `gateway` is ICMP; `?via=Wi-Fi` or `?via=Ethernet` sends it out that adapter. `--count N` stops after N rounds with a report, `--every S` paces them, `--plain` prints a line per round. Piped, or with `--json`, stdout gets each round's spec Result record. Needs no app |
-| `blinkengraphs linkcheck` | a Markdown report of the interfaces, the route each Diagnostics host takes, and an echo to each pinned to each interface; `--raw` keeps addresses unmasked |
-| `blinkengraphs export [PATH]` | stored History as the spec's Export Rows, CSV or JSON Lines (`--format csv\|jsonl`), filtered by `--since`/`--until` (`24h`, `7d` or a UTC date), `--series GLOB` and `--resolution 5m\|1h\|1d`; `-` writes to stdout |
-| `blinkengraphs series` | each stored series with its resolutions, first and last time and row count; `--json` |
-| `blinkengraphs get [KEY]` | settings, or the ones named; `--json` |
-| `blinkengraphs set --KEY=VALUE` | change settings, such as `--theme.dark=dracula`; `--reset=KEY` restores a default |
-| `blinkengraphs update` | ask the app to check for a newer release; `--check` only reports it |
-| `blinkengraphs version` | its version and the running app's |
-| `blinkengraphs quit` | save and close the app |
+| `blinkengraphs check [target]` | Is it my network or the target? Measures for 8 to 20 seconds; `--every S` keeps going |
+| `blinkengraphs ping [target]` | How long do pings take? A live graph |
+| `blinkengraphs trace [target]` | Which routers are on the way? A live table |
+| `blinkengraphs domain <target>` | Who runs it, and is the domain in order? Registration, name servers, DNSSEC, certificate, records |
+| `blinkengraphs email <target>` | Does its email work? Mail servers, SPF, DMARC, DKIM, encryption, brand logo |
+| `blinkengraphs services <target>` | What does it run? Tries common ports, so check only a host you may test |
+| `blinkengraphs speed` | Is the connection fast enough? Uses up to 300 MB with Cloudflare |
+| `blinkengraphs probe [URL ...]` | A live graph and hop table of any number of Probes: `icmp://host`, `tcp://host:port`, `dns://host`, `https://…` |
 
-</details>
+`blinkengraphs help <command>` lists a command's options. `--json` prints records for a script, and `--fail-on warn` or `bad` makes a fault the exit code 3. The [spec](https://github.com/reconbot/blinkengraphs/blob/main/rules/cli.md) has every record and rule.
 
 ## Repositories
 
@@ -92,7 +86,7 @@ If macOS asks to let blinkengraphs find devices on your local network, allow it:
 | [blinkengraphs](https://github.com/reconbot/blinkengraphs) | Start here: what it is, downloads, and the shared spec |
 | [blinkengraphs-win](https://github.com/reconbot/blinkengraphs-win) | Windows 11 app and command line (Rust) |
 | [blinkengraphs-linux](https://github.com/reconbot/blinkengraphs-linux) | Linux command line (Rust) |
-| [blinkengraphs-mac](https://github.com/reconbot/blinkengraphs-mac) | macOS menu bar app and command line (Swift) |
+| [blinkengraphs-mac](https://github.com/reconbot/blinkengraphs-mac) | macOS menu bar app (Swift) and command line (Rust) |
 | [blinkengraphs-ios](https://github.com/reconbot/blinkengraphs-ios) | iPhone, iPad and Apple TV app (Swift) |
 | [blinkengraphs-android](https://github.com/reconbot/blinkengraphs-android) | Android app (Kotlin) |
 | [blinkengraphs-kit](https://github.com/reconbot/blinkengraphs-kit) | Swift package the Apple apps share |
@@ -102,11 +96,11 @@ If macOS asks to let blinkengraphs find devices on your local network, allow it:
 
 ```sh
 git submodule update --init
-brew install xcodegen && xcodegen generate
+brew install xcodegen rustup && xcodegen generate    # Rust builds the command line
 open Blinkengraphs.xcodeproj
 swift test --package-path MacMetrics    # counter-to-Metric math
 swift test --package-path Releases      # which release to offer, and its change log
-swift format lint --strict -r App CLI Shared MacMetrics Releases
+swift format lint --strict -r App MacMetrics Releases
 scripts/kit-vectors.sh                  # the shared core against this app's spec pin
 ```
 
