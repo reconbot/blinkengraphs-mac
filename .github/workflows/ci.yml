@@ -90,10 +90,12 @@ jobs:
         run: |
           app=DerivedData/Build/Products/Release/Blinkengraphs.app
           codesign --verify --deep --strict "$app"
-          cli="$app/Contents/Helpers/blinkengraphs"
-          [[ "$("$cli" version)" == "blinkengraphs "[0-9]* ]]
+          cli="$app/Contents/Helpers/blinken"
+          [[ "$("$cli" version)" == "blinken "[0-9]* ]]
+          # /usr/local/bin's links from before 3.0 lead here.
+          "$app/Contents/Helpers/blinkengraphs" version
           "$cli" probe 127.0.0.1 --count 2 --plain
-          { echo '## blinkengraphs check example.com'; echo '```'; "$cli" check example.com; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo '## blinken check example.com'; echo '```'; "$cli" check example.com; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - if: github.event_name != 'push'
         name: Zip the app
         run: |

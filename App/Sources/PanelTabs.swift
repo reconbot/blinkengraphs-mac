@@ -594,7 +594,7 @@ struct SettingsTab: View {
             Card {
                 CardHeader(title: "Command line")
                 Button("Install Command Line Tool…") { installCommandLine() }
-                Text("Puts `blinkengraphs` and `blinken` in /usr/local/bin.")
+                Text("Puts `blinken` in /usr/local/bin.")
                     .font(.caption).foregroundStyle(palette.textWeak)
             }
             Card {
@@ -668,10 +668,11 @@ struct SettingsTab: View {
     /// Links the command line inside this app into /usr/local/bin, asking for an administrator's
     /// password through macOS's own prompt, since that folder belongs to root.
     private func installCommandLine() {
-        let tool = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/blinkengraphs").path
+        let tool = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/blinken").path
         let quoted = "'" + tool.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        // `blinkengraphs` was the command's name before 3.0. Only a link goes: a file isn't ours.
         let shell =
-            "mkdir -p /usr/local/bin && ln -sf \(quoted) /usr/local/bin/blinkengraphs && ln -sf \(quoted) /usr/local/bin/blinken"
+            "mkdir -p /usr/local/bin && ln -sf \(quoted) /usr/local/bin/blinken && if [ -L /usr/local/bin/blinkengraphs ]; then rm /usr/local/bin/blinkengraphs; fi"
         let script =
             "do shell script \"\(shell.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
         var error: NSDictionary?

@@ -5,8 +5,13 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+# The command (spec ADR 0023).
+[[bin]]
+name = "blinken"
+path = "src/main.rs"
+
 [dependencies]
-cli = { git = "https://github.com/reconbot/blinkengraphs-rs", rev = "e1327202d5f32a2e8a7486d23a6c00be05f4da4c" }
+cli = { git = "https://github.com/reconbot/blinkengraphs-rs", rev = "cb66129e55579d8e3cb120874baa4fcd005d06ea" }
 
 [profile.release]
 lto = true

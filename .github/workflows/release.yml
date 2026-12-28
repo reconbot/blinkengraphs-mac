@@ -111,10 +111,10 @@ jobs:
           app=DerivedData/Build/Products/Release/Blinkengraphs.app
           archs=$(lipo -archs "$app/Contents/MacOS/Blinkengraphs")
           [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || { echo "not universal: $archs"; exit 1; }
-          cli="$app/Contents/Helpers/blinkengraphs"
+          cli="$app/Contents/Helpers/blinken"
           have=$(lipo -archs "$cli")
           [[ "$have" == *arm64* && "$have" == *x86_64* ]] || { echo "the command line is not universal: $have"; exit 1; }
-          [ "$("$cli" version)" = "blinkengraphs $SEMVER" ]
+          [ "$("$cli" version)" = "blinken $SEMVER" ]
           codesign --verify --deep --strict "$app"
           key=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist")
           [ -n "$key" ] || echo "::warning title=No update key::SPARKLE_PUBLIC_KEY is empty in Config/Base.xcconfig; this build cannot update itself (scripts/update-key.sh)."
@@ -210,7 +210,7 @@ jobs:
           xcrun stapler validate "$app"
           spctl --assess --type execute --verbose=2 "$app" 2>&1 | tee verdict.txt
           grep -q 'source=Notarized Developer ID' verdict.txt
-          "$app/Contents/Helpers/blinkengraphs" help > /dev/null
+          "$app/Contents/Helpers/blinken" help > /dev/null
           # The hardened runtime loads only frameworks from the same team: Sparkle must still load.
           "$app/Contents/MacOS/Blinkengraphs" & pid=$!
           sleep 10
@@ -316,10 +316,10 @@ jobs:
       # The command line by itself (docs/adr/0021), out of the app so its signature is the app's:
       # notarizing an app covers the programs in it.
       - run: |
-          unzip -q "dist/blinkengraphs-$SEMVER-mac.zip" 'Blinkengraphs.app/Contents/Helpers/blinkengraphs' -d "$RUNNER_TEMP/app"
+          unzip -q "dist/blinkengraphs-$SEMVER-mac.zip" 'Blinkengraphs.app/Contents/Helpers/blinken' -d "$RUNNER_TEMP/app"
           cp LICENSE "$RUNNER_TEMP/app/Blinkengraphs.app/Contents/Helpers/"
           tar -C "$RUNNER_TEMP/app/Blinkengraphs.app/Contents/Helpers" --owner=0 --group=0 \
-            -czf "dist/blinkengraphs-cli-$SEMVER-mac.tar.gz" blinkengraphs LICENSE
+            -czf "dist/blinkengraphs-cli-$SEMVER-mac.tar.gz" blinken LICENSE
       # Attestations need a public repository on user-owned accounts.
       - if: ${{ !github.event.repository.private }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4

@@ -62,22 +62,22 @@ If macOS asks to let blinkengraphs find devices on your local network, allow it:
 
 ## Command line
 
-**Settings › Install Command Line Tool…** puts `blinkengraphs`, and the short `blinken`, in `/usr/local/bin`. It is a program of its own, the same on Windows, macOS and Linux, and works whether or not the app is running ([ADR 0021](docs/adr/0021-the-command-line-is-the-shared-rust-one.md)). To have it without the app, take `blinkengraphs-cli-…-mac.tar.gz` from the [latest release](https://github.com/reconbot/blinkengraphs-mac/releases/latest).
+**Settings › Install Command Line Tool…** puts `blinken` in `/usr/local/bin`. It is a program of its own, the same on Windows, macOS and Linux, and works whether or not the app is running ([ADR 0021](docs/adr/0021-the-command-line-is-the-shared-rust-one.md)). To have it without the app, take `blinkengraphs-cli-…-mac.tar.gz` from the [latest release](https://github.com/reconbot/blinkengraphs-mac/releases/latest).
 
-`blinkengraphs example.com` checks one site. A target is a name, an address, `host:port` or a pasted link; `gateway` is your router.
+`blinken example.com` checks one site. A target is a name, an address, `host:port` or a pasted link; `gateway` is your router.
 
 | Command | Answers |
 |---|---|
-| `blinkengraphs check [target]` | Is it my network or the target? Measures for 8 to 20 seconds; `--every S` keeps going |
-| `blinkengraphs ping [target]` | How long do pings take? A live graph |
-| `blinkengraphs trace [target]` | Which routers are on the way? A live table |
-| `blinkengraphs domain <target>` | Who runs it, and is the domain in order? Registration and its public contacts, name servers, DNSSEC, certificate, records, names in public certificates |
-| `blinkengraphs email <target>` | Does its email work? Mail servers, SPF, DMARC, DKIM, encryption, brand logo |
-| `blinkengraphs services <target>` | What does it run? Tries common ports, so check only a host you may test |
-| `blinkengraphs speed` | Is the connection fast enough? Uses up to 300 MB with Cloudflare |
-| `blinkengraphs probe [URL ...]` | A live graph and hop table of any number of Probes: `icmp://host`, `tcp://host:port`, `dns://host`, `https://…` |
+| `blinken check [target]` | Is it my network or the target? Measures for 8 to 20 seconds; `--every S` keeps going |
+| `blinken ping [target]` | How long do pings take? A live graph |
+| `blinken trace [target]` | Which routers are on the way? A live table |
+| `blinken domain <target>` | Who runs it, and is the domain in order? Registration and its public contacts, name servers, DNSSEC, certificate, records, names in public certificates |
+| `blinken email <target>` | Does its email work? Mail servers, SPF, DMARC, DKIM, encryption, brand logo |
+| `blinken services <target>` | What does it run? Tries common ports, so check only a host you may test |
+| `blinken speed` | Is the connection fast enough? Uses up to 300 MB with Cloudflare |
+| `blinken probe [URL ...]` | A live graph and hop table of any number of Probes: `icmp://host`, `tcp://host:port`, `dns://host`, `https://…` |
 
-`blinkengraphs help <command>` lists a command's options. `--json` prints records for a script, and `--fail-on warn` or `bad` makes a fault the exit code 3. The [spec](https://github.com/reconbot/blinkengraphs/blob/main/rules/cli.md) has every record and rule.
+`blinken help <command>` lists a command's options. `--json` prints records for a script, and `--fail-on warn` or `bad` makes a fault the exit code 3. The [spec](https://github.com/reconbot/blinkengraphs/blob/main/rules/cli.md) has every record and rule.
 
 ## Repositories
 
