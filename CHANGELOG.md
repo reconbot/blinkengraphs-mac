@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.0](https://github.com/reconbot/blinkengraphs-mac/compare/v2.0.0...v2.1.0) (2026-12-28)
+
+
+### Features
+
+* `domain` lists the hostnames that public certificates name ([#82](https://github.com/reconbot/blinkengraphs-mac/issues/82)) ([00a1da2](https://github.com/reconbot/blinkengraphs-mac/commit/00a1da2551e727a5d6d214730ad3cf5fc6396fab))
+* Hacker no longer glows, on spec 16.3.0 and kit 8.2.0 ([#83](https://github.com/reconbot/blinkengraphs-mac/issues/83)) ([b67184f](https://github.com/reconbot/blinkengraphs-mac/commit/b67184f2a42a86ace03877696e45c5942ac39201))
+
 ## [2.0.0](https://github.com/reconbot/blinkengraphs-mac/compare/v1.11.0...v2.0.0) (2026-12-28)
 
 
