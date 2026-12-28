@@ -311,7 +311,8 @@ private struct ProcessTable: View {
             ForEach(sorted(impact).prefix(12)) { r in
                 GridRow {
                     ImpactBar(score: impact(r))
-                    Text(r.name).lineLimit(1).glowingToFit().frame(maxWidth: 170, alignment: .leading)
+                    Text(r.name).lineLimit(1).glowingToFit()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(Format.percent(r.cpu))
                     Text(Format.bytes(Double(r.memoryBytes)))
                     Text(r.diskBps > 0 ? Format.rate(r.diskBps) : "–")

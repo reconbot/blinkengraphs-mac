@@ -6,7 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
-cli = { git = "https://github.com/reconbot/blinkengraphs-rs", tag = "v6.0.0" }
+cli = { git = "https://github.com/reconbot/blinkengraphs-rs", rev = "e1327202d5f32a2e8a7486d23a6c00be05f4da4c" }
 
 [profile.release]
 lto = true
