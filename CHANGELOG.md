@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.0](https://github.com/reconbot/blinkengraphs-mac/compare/v2.1.0...v2.2.0) (2026-12-28)
+
+
+### Features
+
+* provider loss is counted in pings, and `domain` shows public contacts ([#85](https://github.com/reconbot/blinkengraphs-mac/issues/85)) ([d64e8d9](https://github.com/reconbot/blinkengraphs-mac/commit/d64e8d99a85d17a7ee701a8ff16843669212108b))
+
+
+### Bug Fixes
+
+* the Processes table fills its card ([d64e8d9](https://github.com/reconbot/blinkengraphs-mac/commit/d64e8d99a85d17a7ee701a8ff16843669212108b))
+
 ## [2.1.0](https://github.com/reconbot/blinkengraphs-mac/compare/v2.0.0...v2.1.0) (2026-12-28)
 
 
