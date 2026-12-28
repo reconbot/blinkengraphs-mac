@@ -85,6 +85,7 @@ jobs:
         run: |
           app=DerivedData/Build/Products/Release/Blinkengraphs.app
           echo "Blinkengraphs.app: $(lipo -archs "$app/Contents/MacOS/Blinkengraphs"), $(du -sk "$app" | cut -f1) KB" | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/check-symbols.sh "$app"
       - if: github.event_name != 'push'
         name: the command line runs (docs/adr/0021)
         run: |
