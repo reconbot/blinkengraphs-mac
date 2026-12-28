@@ -1,0 +1,16 @@
+name: try
+on:
+  push:
+    branches: [reconbot-claude-/project-thread-4y9svp]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          scripts/build-cli.sh "$PWD/out/blinkengraphs" 1.2.3 arm64 x86_64
+          lipo -archs out/blinkengraphs; ls -l out; codesign --verify --strict out/blinkengraphs
+          [ "$(out/blinkengraphs version)" = "blinkengraphs 1.2.3" ]
+          arch -x86_64 out/blinkengraphs version || true

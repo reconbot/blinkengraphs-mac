@@ -30,7 +30,6 @@ targets:
     platform: macOS
     sources:
       - App/Sources
-      - Shared
       - App/Assets.xcassets
       # Bundled from the pinned spec so defaults and colors match every platform.
       - path: spec/defaults.json
@@ -57,6 +56,16 @@ targets:
           - $(SRCROOT)/scripts/render-icon.swift
         outputFiles:
           - $(SRCROOT)/App/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+    postBuildScripts:
+      # In Contents/Helpers: a case-insensitive volume would take Contents/MacOS/blinkengraphs for
+      # the app's own executable (docs/adr/0021). BUILD_CLI=NO skips it.
+      - name: Build the command line
+        # A clean environment: Xcode's settings would reach the C code Rust compiles.
+        script: |
+          [ "${BUILD_CLI:-YES}" = NO ] && exit 0
+          /usr/bin/env -i PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" HOME="$HOME" DEVELOPER_DIR="$DEVELOPER_DIR" "$SRCROOT/scripts/build-cli.sh" "$TARGET_BUILD_DIR/$WRAPPER_NAME/Contents/Helpers/blinkengraphs" "$MARKETING_VERSION" $ARCHS
+        # Cargo knows what changed.
+        basedOnDependencyAnalysis: false
     dependencies:
       - package: BlinkengraphsKit
         product: BlinkengraphsCore
@@ -65,15 +74,6 @@ targets:
       - package: MacMetrics
       - package: Releases
       - package: Sparkle
-      # The command line ships inside the app, beside nothing it could collide with: a
-      # case-insensitive volume would take Contents/MacOS/blinkengraphs for the app's own
-      # executable (docs/adr/0009).
-      - target: blinkengraphs-cli
-        embed: true
-        codeSign: true
-        copy:
-          destination: wrapper
-          subpath: Contents/Helpers
     info:
       path: App/Info.plist
       properties:
@@ -103,22 +103,6 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The icon render writes into the asset catalog, outside the script sandbox.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-  blinkengraphs-cli:
-    type: tool
-    platform: macOS
-    sources:
-      - CLI/Sources
-      - Shared
-    dependencies:
-      - package: BlinkengraphsKit
-        product: BlinkengraphsCore
-      - package: BlinkengraphsKit
-        product: BlinkengraphsNet
-    settings:
-      base:
-        PRODUCT_NAME: blinkengraphs
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).blinkengraphs.cli
-        ENABLE_HARDENED_RUNTIME: NO
 schemes:
   Blinkengraphs:
     build:

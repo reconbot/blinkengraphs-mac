@@ -26,7 +26,6 @@ The owner asked for a release pipeline comparable to Windows and automatic updat
 
 - **A custom updater like Windows, trusting GitHub's SHA-256 digest.** Rejected by the owner: anyone holding the GitHub account could ship an update. Windows pins its Authenticode publisher; the EdDSA key is the Mac's equivalent until Developer ID exists.
 - **GitHub Pages for the appcast.** Rejected: it needs a repository setting; the raw branch needs none.
-- **The CLI's `update` command.** Waits for the Mac command line.
 
 ## Consequences
 

@@ -135,7 +135,8 @@ final class Monitor {
     private var now: Double { Date().timeIntervalSince1970 }
 
     private func step() {
-        // Polled: `blinkengraphs set` writes from another process, which posts no notification here.
+        // Polled: `defaults write` and a configuration profile write from another process, which
+        // posts no notification here.
         settingsChanged()
         let counted = counters.read()
         guard let previous = last else {
